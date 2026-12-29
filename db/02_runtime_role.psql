@@ -1,0 +1,8 @@
+-- psql ONLY. Run as owner AFTER 001 on the same development database.
+-- Choose a strong unique password at the prompt; do not commit it.
+\set ON_ERROR_STOP on
+CREATE ROLE tailo_public_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+\password tailo_public_runtime
+GRANT USAGE ON SCHEMA tailo TO tailo_public_runtime;
+GRANT SELECT ON tailo.public_about TO tailo_public_runtime;
+-- Verify separately that this role has no memberships and cannot read private tables.
