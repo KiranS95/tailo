@@ -1,0 +1,70 @@
+/* Platform and admin shell. Original KiMis Digital mark remains on every screen. */
+body{background:#f4f7f7}
+.header-actions{display:flex;gap:1rem;align-items:center}
+.header-admin{color:#0f766e;font-weight:650;text-decoration:none;font-size:.9rem}
+.button-link{background:#0f766e;color:white;text-decoration:none;font-weight:650;padding:.7rem 1rem;border-radius:.6rem;display:inline-flex;align-items:center}
+.admin-main{padding:0;display:flex;justify-content:stretch;align-items:stretch}
+.admin-layout{width:100%;display:grid;grid-template-columns:235px minmax(0,1fr);min-height:calc(100vh - 150px);background:#f4f7f7}
+.admin-sidebar{background:white;border-right:1px solid #dae5e3;padding:1.8rem 1rem;display:flex;flex-direction:column;gap:1.6rem}
+.nav-title{font-weight:750;color:#0f172a;padding:0 .7rem}
+.admin-sidebar nav{display:flex;flex-direction:column;gap:.4rem}
+button.nav-button{background:transparent;color:#475569;text-align:left;font-weight:550;padding:.72rem .75rem;border-radius:.45rem}
+button.nav-button.selected{background:#e3f5f2;color:#0f766e;font-weight:700}
+.sidebar-bottom{margin-top:auto;display:grid;gap:.5rem;overflow-wrap:anywhere;border-top:1px solid #dce7e4;padding-top:1rem}
+.sidebar-bottom small{font-size:.78rem;color:#64748b}
+.admin-content{padding:clamp(1rem,3vw,2.4rem);min-width:0;max-width:1450px;width:100%;margin:0 auto}
+.admin-content h1{font-size:clamp(1.75rem,3vw,2.5rem);letter-spacing:-.035em;margin:.25rem 0}
+.admin-content h2{font-size:1.1rem;margin:0 0 .8rem}
+.admin-content h3{font-size:1rem}
+.page-title{display:flex;gap:1rem;justify-content:space-between;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap}
+.metric-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1rem;margin-bottom:1.5rem}
+.metric,.panel{background:#fff;border:1px solid #dbe5e3;border-radius:.75rem}
+.metric{padding:1.15rem;display:flex;flex-direction:column;gap:.5rem}
+.metric span{font-size:.83rem;color:#64748b}
+.metric strong{font-size:2rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.panel{padding:1.35rem;margin-bottom:1rem;min-width:0}
+.panel-title{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.7rem;flex-wrap:wrap}
+.panel-title h2{margin:0}
+.admin-brand{width:160px;max-width:100%;height:auto}
+.muted{color:#64748b;font-size:.9rem}
+.activity-list{display:grid}
+.activity{display:flex;align-items:flex-start;gap:.8rem;padding:.9rem 0;border-bottom:1px solid #edf1f0}
+.activity:last-child{border-bottom:0}
+.activity-mark{width:10px;height:10px;border-radius:50%;background:#0d9488;flex:none;margin-top:.45rem}
+.activity div{flex:1;min-width:0;overflow-wrap:anywhere}
+.activity small,.activity time,td small{display:block;color:#64748b;font-size:.8rem}
+.activity time{text-align:right}
+.primary,button.primary{background:#0f766e;color:#fff;border:1px solid #0f766e}
+.secondary,button.secondary{background:#fff;color:#334155;border:1px solid #cbd5e1}
+.secondary:hover{background:#f8fafc}
+button.small{font-size:.8rem;padding:.35rem .6rem}
+.wide{width:100%}
+.button-row,.tab-row{display:flex;gap:.7rem;flex-wrap:wrap;align-items:center}
+.tab-row{margin-bottom:1.2rem}
+.stack-form{display:grid;gap:1rem}
+.stack-form label{display:grid;gap:.35rem;font-size:.88rem;color:#334155;font-weight:600}
+.stack-form input,.stack-form textarea,.stack-form select,.filter-row input,.filter-row select{font:inherit;border:1px solid #cbd5e1;background:white;color:#0f172a;border-radius:.45rem;padding:.65rem .75rem;min-width:0;width:100%}
+.stack-form textarea{resize:vertical}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.filter-row{display:flex;gap:.75rem;margin-bottom:1rem}
+.filter-row input{flex:1}.filter-row select{width:auto}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:600px;text-align:left;font-size:.9rem}
+th{font-size:.78rem;font-weight:600;color:#64748b;background:#f8fafc}
+th,td{padding:.9rem .65rem;border-bottom:1px solid #e5e7eb;vertical-align:middle}
+.status-pill{display:inline-flex;padding:.3rem .55rem;font-size:.75rem;font-weight:650;border-radius:8px;background:#e2e8f0;color:#475569}
+.status-pill.active{background:#dcfce7;color:#166534}.status-pill.pending{background:#fef3c7;color:#92400e}
+.status-pill.rejected,.status-pill.suspended{background:#fee2e2;color:#991b1b}
+.form-error,.form-success{padding:.75rem .9rem;border-radius:.45rem;margin:.4rem 0;overflow-wrap:anywhere}
+.form-error{background:#fef2f2;color:#991b1b}.form-success{background:#ecfdf5;color:#065f46}
+.auth-card{align-self:center;margin:clamp(1.25rem,6vw,4rem) auto;background:white;border:1px solid #dbe5e3;border-radius:1rem;width:min(450px,calc(100% - 2rem));padding:clamp(1.5rem,4vw,2.5rem);display:grid;gap:1rem}
+.auth-card h1{font-size:clamp(1.6rem,4vw,2rem);margin:.2rem 0;letter-spacing:-.025em}
+.auth-card p{margin:0;color:#475569}
+.auth-card .form-error{color:#991b1b}.auth-card .admin-brand{margin-bottom:.6rem}
+.qr-card{display:grid;place-items:center;gap:.75rem}.qr-card code{font-size:.85rem;word-break:break-all;text-align:center;user-select:all}
+.text-wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.about section h2{font-size:1.3rem;margin-top:1.8rem}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #0d9488;outline-offset:1px}
+@media(max-width:1050px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.admin-layout{grid-template-columns:1fr}.admin-sidebar{padding:.75rem 1rem;border-right:0;border-bottom:1px solid #dae5e3;gap:.5rem}.nav-title{display:none}.admin-sidebar nav{display:flex;flex-direction:row;overflow-x:auto}.nav-button{white-space:nowrap}.sidebar-bottom{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:0;padding-top:.6rem}.sidebar-bottom small{flex:1}.sidebar-bottom .wide{width:auto;margin-left:auto}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.metric{padding:.9rem}.metric strong{font-size:1.6rem}.form-grid{grid-template-columns:1fr}.panel{padding:1rem}.filter-row{flex-direction:column}.activity time{font-size:.7rem}.header-actions{gap:.6rem}.header-admin{font-size:.8rem}.admin-content{padding:1rem}}
+@media(max-width:350px){.metric-grid{grid-template-columns:1fr}.header-admin{max-width:75px}}

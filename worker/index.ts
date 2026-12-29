@@ -1,26 +1,35 @@
-import { neon } from '@neondatabase/serverless';
-import { handleApi, type AboutContent } from './api';
-
-interface Env {
-  DATABASE_URL?: string;
-  ASSETS: {fetch(request: Request): Promise<Response>};
+import {neon} from '@neondatabase/serverless';
+import {handleApi,type AboutContent} from './api';
+import {handleAdmin,type AuthConfig} from './admin-api';
+import {adminStore} from './admin-store';
+interface Env extends Partial<AuthConfig>{
+ DATABASE_URL?:string; ADMIN_DATABASE_URL?:string;
+ ASSETS:{fetch(request:Request):Promise<Response>};
 }
-
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const path = new URL(request.url).pathname;
-    if (path === '/api' || path.startsWith('/api/')) {
-      return handleApi(request, {
-        async readAbout(language) {
-          if (!env.DATABASE_URL) return null;
-          const sql = neon(env.DATABASE_URL);
-          const [row] = await sql`SELECT company_name, tagline, language, heading, body
-            FROM tailo.public_about WHERE language IN (${language}, 'en')
-            ORDER BY (language = ${language}) DESC LIMIT 1`;
-          return (row as AboutContent | undefined) ?? null;
-        }
-      });
-    }
-    return env.ASSETS.fetch(request);
+ async fetch(request:Request,env:Env):Promise<Response>{
+  const path=new URL(request.url).pathname;
+  if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')){
+   const config={APP_ORIGIN:env.APP_ORIGIN||'',GOOGLE_CLIENT_ID:env.GOOGLE_CLIENT_ID||'',GOOGLE_CLIENT_SECRET:env.GOOGLE_CLIENT_SECRET||'',TAILO_ADMIN_EMAIL:env.TAILO_ADMIN_EMAIL||'',AUTH_ENCRYPTION_KEY:env.AUTH_ENCRYPTION_KEY||''};
+   try{return await handleAdmin(request,config,env.ADMIN_DATABASE_URL?adminStore(env.ADMIN_DATABASE_URL):null)}catch{return Response.json({error:'Administration service temporarily unavailable'},{status:503,headers:{'Cache-Control':'no-store'}})}
   }
+  if(path==='/api'||path.startsWith('/api/')){
+   return handleApi(request,{async readAbout(language){
+    if(!env.DATABASE_URL)return null;
+    const sql=neon(env.DATABASE_URL);
+    // Backwards-compatible if migration 002 has not been applied yet.
+    const [row]=await sql`SELECT * FROM tailo.public_about WHERE language IN (${language},'en')
+      ORDER BY (language = ${language}) DESC LIMIT 1`;
+    if(!row)return null;
+    const {company_name,tagline,language:lang,heading,body,website,contact_email,contact_phone,vision,mission,services}=row;
+    return {company_name,tagline,language:lang,heading,body,website,contact_email,contact_phone,vision,mission,services} as AboutContent;
+   }});
+  }
+  const res=await env.ASSETS.fetch(request);
+  const h=new Headers(res.headers);
+  h.set('Referrer-Policy','no-referrer');h.set('X-Content-Type-Options','nosniff');h.set('X-Frame-Options','DENY');
+  h.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  h.set('X-Robots-Tag','noindex, nofollow');
+  return new Response(res.body,{status:res.status,statusText:res.statusText,headers:h});
+ }
 };

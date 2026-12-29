@@ -26,3 +26,8 @@ RLS enabled with deny-by-default policies absent; owner can administer migration
 - Cloudflare: https://developers.cloudflare.com/workers/static-assets/binding/
 - Cloudflare: https://developers.cloudflare.com/workers/wrangler/configuration/
 - Neon: https://neon.com/docs/serverless/serverless-driver
+
+## V102 Super Admin extension (supersedes foundation-only notes above)
+The original public DATABASE_URL persists. ADMIN_DATABASE_URL is a separate least-privilege role with explicit EXECUTE grants on reviewed V102 security-definer functions; no direct private-table grants. Functions gate all operations by a live opaque-token hash, active user, confirmed TOTP and MFA-verified session. OAuth requests are short-lived and consumed once. The Worker verifies Google signed OIDC claims via jose; only configured owner email can bootstrap, then the stable subject is pinned. Authenticator seeds encrypted using AES-GCM and environment key; @otplib/totp with Web Crypto; replay and attempt counters enforced transactionally. No Google token persistence. Authenticated operations use same-origin JSON and HttpOnly Secure cookies. Frontend contains actual API-backed Super Admin overview, boutiques and About editor; plain text rendered safely with React. Live OAuth/Neon verification is pending. Future staff/customer authentication and policies require independent module design.
+
+References: Google OpenID Connect https://developers.google.com/identity/openid-connect/openid-connect ; OWASP MFA https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html ; Cloudflare Web Crypto https://developers.cloudflare.com/workers/runtime-apis/web-crypto/ ; Neon role documentation https://neon.com/docs/manage/roles .

@@ -4,6 +4,7 @@ export interface AboutContent {
   heading: string;
   body: string;
   language: string;
+  website?:string; contact_email?:string; contact_phone?:string; vision?:string; mission?:string; services?:string;
 }
 export interface Services {
   readAbout(language: 'en'|'kn'): Promise<AboutContent | null>;
@@ -18,7 +19,7 @@ function json(data: unknown, status = 200) {
 export async function handleApi(request: Request, services: Services): Promise<Response> {
   const url = new URL(request.url);
   if (request.method !== 'GET') return json({error:'Method not allowed'},405);
-  if (url.pathname === '/api/health') return json({status:'ok',release:'V101-foundation'});
+  if (url.pathname === '/api/health') return json({status:'ok',release:'V102-super-admin'});
   if (url.pathname === '/api/about') {
     const language = url.searchParams.get('lang') === 'kn' ? 'kn' : 'en';
     try {
