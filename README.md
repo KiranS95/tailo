@@ -18,3 +18,5 @@ Node.js 24. `npm ci` then `npm run verify`. `npm run deploy:dry-run` validates t
 V102 is a pilot-development increment, not production-ready authentication. Only the explicitly authorized Google identity can bootstrap the first Super Admin. Email/password and WhatsApp number/password for other roles, verified email recovery, staff authorization, subscription configuration, customer data, tailoring, courses, products and finance are later approved increments. The company editor supports text, not arbitrary HTML, so user-supplied content is never interpreted as executable markup. Logo variants and rich-text/image publishing are later increments.
 
 See [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) and [SRS](docs/Tailo_SRS_V101.md). The original V101 installation guide is retained for reference only in docs/README_V101.md.
+
+Release: Tailo V102
