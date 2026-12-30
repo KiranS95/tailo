@@ -6,16 +6,19 @@ import {handleBoutique,boutiqueStore,handleOwnerAdmin} from './boutique-api';
 import {handleCustomers,customerStore} from './customer-api';
 import {handleOrders,orderStore} from './order-api';
 import {handleTraining,trainingStore} from './training-api';
+import {handleLearner,learnerStore,type MediaBucket} from './learner-api';
 import {getCookie} from './admin-api';
 interface Env extends Partial<AuthConfig>{
  DATABASE_URL?:string; ADMIN_DATABASE_URL?:string; BOUTIQUE_DATABASE_URL?:string;
+ TRAINING_MEDIA?:MediaBucket;
  ASSETS:{fetch(request:Request):Promise<Response>};
 }
 export default {
  async fetch(request:Request,env:Env):Promise<Response>{
   const path=new URL(request.url).pathname;
-  if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')||path.startsWith('/api/boutique/')){
+  if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')||path.startsWith('/api/boutique/')||path.startsWith('/api/student/')){
    const config={APP_ORIGIN:env.APP_ORIGIN||'',GOOGLE_CLIENT_ID:env.GOOGLE_CLIENT_ID||'',GOOGLE_CLIENT_SECRET:env.GOOGLE_CLIENT_SECRET||'',TAILO_ADMIN_EMAIL:env.TAILO_ADMIN_EMAIL||'',AUTH_ENCRYPTION_KEY:env.AUTH_ENCRYPTION_KEY||''};
+   if(path.startsWith("/api/student/")||path.startsWith("/api/boutique/learner/"))return handleLearner(request,config,env.BOUTIQUE_DATABASE_URL?learnerStore(env.BOUTIQUE_DATABASE_URL):null,env.TRAINING_MEDIA||null);
    if(path.startsWith("/api/boutique/training/"))return handleTraining(request,config,env.BOUTIQUE_DATABASE_URL?trainingStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/boutique/orders/"))return handleOrders(request,config,env.BOUTIQUE_DATABASE_URL?orderStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/boutique/customers/"))return handleCustomers(request,config,env.BOUTIQUE_DATABASE_URL?customerStore(env.BOUTIQUE_DATABASE_URL):null);
@@ -38,7 +41,7 @@ export default {
   const res=await env.ASSETS.fetch(request);
   const h=new Headers(res.headers);
   h.set('Referrer-Policy','no-referrer');h.set('X-Content-Type-Options','nosniff');h.set('X-Frame-Options','DENY');
-  h.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  h.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   h.set('X-Robots-Tag','noindex, nofollow');
   return new Response(res.body,{status:res.status,statusText:res.statusText,headers:h});
  }

@@ -10,7 +10,8 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | V104 | Customer/Users, manual registration, consent, family profiles, versioned measurements and editable owner templates. Customer Google/WhatsApp-number password, self-registration approval and secure linking remain planned; no SMS OTP. |
 | V105 | Core multi-garment order increment: service pricing, workflow/readiness, date capacity and manual payment ledger. See V105_RELEASE for pilot acceptance and explicitly outstanding advanced tailoring features. Complete remaining FR-010–015 features before final pilot sign-off. |
 | V106 | Course administration: independent or linked student profiles, versioned course and lesson authoring, batches, attendance, manual enrollment/access eligibility, fee schedules and ledger. See V106_RELEASE for combined acceptance tests. |
-| V106 follow-on | Common verified learner identity and separate portal, private R2 upload/playback with separate previews, progress, assessments/submissions/grades, materials and certificates. These are confirmed scope and not implemented in V106 core. |
+| V106.1 | Invitation-only common verified Google learner identity, separate learning portal, optional private R2 upload/playback with separate previews, watched-range progress, text completion. See V106_1_RELEASE; R2 and live acceptance pending. |
+| V106 follow-on | Assessments/submissions/grades, materials, certificates, media replacement/cleanup and reporting; confirmed scope still outstanding. |
 | V107 | Product categories/variants, stock movements, reservations, sales and pickup; inventory and shop operations. |
 | V108 | Shared finance, billing incl. GST where validated, reports, configurable notifications, subscription management and expiry continuity. |
 | V109 | Languages/translations, configurable masters, branding, branch limits, public directory and service filters, imports, support/help. |

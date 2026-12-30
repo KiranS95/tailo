@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {handleApi} from '../worker/api.ts';
 const req=(path,method='GET')=>new Request('https://tailo.example'+path,{method});
 const sample={company_name:'KiMis Digital',tagline:'Big presence for small businesses',heading:'About',body:'Public information',language:'en'};
-test('health response is non-sensitive',async()=>{const res=await handleApi(req('/api/health'),{readAbout:async()=>null});assert.equal(res.status,200);assert.deepEqual(await res.json(),{status:'ok',release:'V106-courses-students'});assert.equal(res.headers.get('Cache-Control'),'no-store')});
+test('health response is non-sensitive',async()=>{const res=await handleApi(req('/api/health'),{readAbout:async()=>null});assert.equal(res.status,200);assert.deepEqual(await res.json(),{status:'ok',release:'V106.1-student-learning'});assert.equal(res.headers.get('Cache-Control'),'no-store')});
 test('about returns only selected published data',async()=>{let chosen;const res=await handleApi(req('/api/about?lang=kn'),{readAbout:async(l)=>{chosen=l;return sample}});assert.equal(chosen,'kn');assert.deepEqual(await res.json(),sample)});
 test('invalid language falls back to English',async()=>{const res=await handleApi(req('/api/about?lang=ar'),{readAbout:async(l)=>({...sample,language:l})});assert.equal((await res.json()).language,'en')});
 test('database errors do not leak secrets',async()=>{const res=await handleApi(req('/api/about'),{readAbout:async()=>{throw Error('secret')}});assert.equal(res.status,503);assert.ok(!(await res.text()).includes('secret'))});

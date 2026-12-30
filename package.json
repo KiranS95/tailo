@@ -1,7 +1,7 @@
 {
   "name": "tailo",
-  "version": "1.0.6",
-  "description": "Tailo V106 courses and students",
+  "version": "1.0.6-1",
+  "description": "Tailo V106.1 student learning",
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc --noEmit",
