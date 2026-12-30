@@ -13,7 +13,8 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | V106.1 | Invitation-only common verified Google learner identity, separate learning portal, optional private R2 upload/playback with separate previews, watched-range progress, text completion. See V106_1_RELEASE; R2 and live acceptance pending. |
 | V106 follow-on | Assessments/submissions/grades, materials, certificates, media replacement/cleanup and reporting; confirmed scope still outstanding. |
 | V107 | Core product categories/variants, branch stock movements, reservations, manual shop sales and pickup; local verification complete, live acceptance pending. Public storefront and other follow-ons remain (see V107_RELEASE). |
-| V108 | Shared finance, billing incl. GST where validated, reports, configurable notifications, subscription management and expiry continuity. |
+| V108 | Shared cash-flow register, manual income/expenses, non-tax bills/receipts and branch finance reports. Local tests passed; live acceptance pending. GST, cash close, supplier dues and advanced reports remain. |
+| V108 follow-on | Configurable notifications, subscription management and expiry continuity, and remaining billing/finance requirements (see V108_RELEASE). |
 | V109 | Languages/translations, configurable masters, branding, branch limits, public directory and service filters, imports, support/help. |
 | V110 | Comprehensive integration, tenant security, recovery, backups, documentation, user acceptance and pilot launch. |
 
