@@ -14,7 +14,8 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | V106 follow-on | Assessments/submissions/grades, materials, certificates, media replacement/cleanup and reporting; confirmed scope still outstanding. |
 | V107 | Core product categories/variants, branch stock movements, reservations, manual shop sales and pickup; local verification complete, live acceptance pending. Public storefront and other follow-ons remain (see V107_RELEASE). |
 | V108 | Shared cash-flow register, manual income/expenses, non-tax bills/receipts and branch finance reports. Local tests passed; live acceptance pending. GST, cash close, supplier dues and advanced reports remain. |
-| V108 follow-on | Configurable notifications, subscription management and expiry continuity, and remaining billing/finance requirements (see V108_RELEASE). |
+| V108.1 | Super Admin plan management, dated subscription periods, manual platform subscription payments, new-work limits and expiry continuity, in-app notices/read flags and manual WhatsApp sharing. Local tests passed; live acceptance pending. See V108_1_RELEASE. |
+| V108 follow-on | Remaining billing/finance, finer-grained metering and customer/student event notifications remain (see V108_RELEASE and V108_1_RELEASE). |
 | V109 | Languages/translations, configurable masters, branding, branch limits, public directory and service filters, imports, support/help. |
 | V110 | Comprehensive integration, tenant security, recovery, backups, documentation, user acceptance and pilot launch. |
 

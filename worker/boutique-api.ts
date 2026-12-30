@@ -38,6 +38,7 @@ function failure(e:unknown){
  const code=e&&typeof e==='object'&&'code' in e?String(e.code):'';
  if(code==='23505')return json({error:'This code or invitation already exists. Revoke the old invitation before issuing another.'},409);
  if(code==='28000')return json({error:'Sign in again or check your boutique access.'},403);
+ if(code==='42501'&&e instanceof Error){if(e.message.includes('subscription_expired'))return json({error:'Subscription expired. Renew to start new business; existing work remains accessible.'},403);if(e.message.includes('subscription_feature_unavailable'))return json({error:'This plan does not allow new work in this module.'},403);if(e.message.includes('subscription_branch_limit'))return json({error:'Plan branch limit reached. Contact KiMis Digital.'},403)}
  if(code==='42501')return json({error:'Owner permission required.'},403);
  if(['22023','22P02','23514','23503'].includes(code)){
    const msg=e instanceof Error?e.message:'';

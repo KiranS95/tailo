@@ -44,6 +44,7 @@ export async function handleCustomers(request:Request,c:AuthConfig|null,store:Cu
   if(e instanceof InputError)return json({error:e.message},400);
   const code=e&&typeof e==='object'&&'code' in e?String(e.code):'';
   const msg=e instanceof Error?e.message:'';
+ if(code==='42501'&&e instanceof Error){if(e.message.includes('subscription_expired'))return json({error:'Subscription expired. Renew to start new business; existing work remains accessible.'},403);if(e.message.includes('subscription_feature_unavailable'))return json({error:'This plan does not allow new work in this module.'},403);if(e.message.includes('subscription_branch_limit'))return json({error:'Plan branch limit reached. Contact KiMis Digital.'},403)}
   if(code==='28000'||code==='42501')return json({error:'You do not have access to this customer, branch or action.'},403);
   if(code==='40001')return json({error:'Template changed. Reload the latest version and try again.'},409);
   if(code==='23505')return json({error:'That template code already exists.'},409);

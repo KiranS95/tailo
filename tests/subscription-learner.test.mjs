@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8'),hash=n=>n.toString(16).padStart(64,'0');
+test('V108.1 paid private video remains available after boutique expiry',async()=>{
+ const db=new PGlite();
+ try{
+  for(const m of ['001_foundation','002_super_admin'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  await db.exec((await read('db/03_admin_runtime.sql')).replace(" PASSWORD 'REPLACE_WITH_UNIQUE_TEMPORARY_PASSWORD'",""));
+  const q=async(s,p=[]) =>(await db.query(s,p)).rows[0]?.result;
+  await db.exec('set role tailo_admin_runtime');
+  await q("select tailo.v102_begin_admin_session('admin-sub','admin@gmail.com','Admin',$1)",[hash(1)]);
+  await q("select tailo.v102_mfa_prepare($1,'cipher')",[hash(1)]);
+  await q("select tailo.v102_mfa_attempt($1)",[hash(1)]);
+  await q("select tailo.v102_mfa_complete($1,$2,$3,'cipher')",[hash(1),hash(2),Math.floor(Date.now()/30000)]);
+  const a=await q("select tailo.v102_create_boutique($1,'Vani Creations','vani-creations','Main') result",[hash(2)]);
+  const b=await q("select tailo.v102_create_boutique($1,'Other','other-boutique','Main') result",[hash(2)]);
+  for(const x of [a,b])await q("select tailo.v102_set_boutique_status($1,$2,'active','Approved')",[hash(2),x]);
+  await db.exec('reset role');
+  await db.exec(await read('db/migrations/003_boutique_access.sql'));
+  await db.exec((await read('db/04_boutique_runtime.sql')).replace(" PASSWORD 'REPLACE_WITH_UNIQUE_TEMPORARY_PASSWORD'",""));
+  await db.exec('set role tailo_admin_runtime');
+  const admin=(tenant,action,data)=>q('select tailo.v103_admin_access($1,$2,$3,$4::jsonb) result',[hash(2),tenant,action,JSON.stringify(data)]);
+  await admin(a,'invite',{email:'admin@gmail.com'});
+  await admin(b,'invite',{email:'other@gmail.com'});
+  await admin(a,'limit',{branchLimit:2});
+  await db.exec('reset role; set role tailo_boutique_runtime');
+  const begin=(sub,email,t)=>q("select tailo.v103_begin_session($1,$2,'Fixture User',$3) result",[sub,email,t]);
+  const mfa=async(old,fresh,cipher)=>{
+   await q('select tailo.v103_mfa_prepare($1,$2)',[old,cipher]);
+   await q('select tailo.v103_mfa_attempt($1)',[old]);
+   assert.equal(await q('select tailo.v103_mfa_complete($1,$2,$3,$4) result',[old,fresh,Math.floor(Date.now()/30000),cipher]),true);
+  };
+  await begin('admin-sub','admin@gmail.com',hash(3));await mfa(hash(3),hash(4),'boutiqueA');
+  await begin('other-sub','other@gmail.com',hash(5));await mfa(hash(5),hash(6),'boutiqueB');
+  const ws=(t,tenant,action,data={})=>q('select tailo.v103_workspace($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
+  const aMain=(await ws(hash(4),a,'read')).branches[0].id,bMain=(await ws(hash(6),b,'read')).branches[0].id;
+  const second=(await ws(hash(4),a,'branch',{id:null,code:'B2',name:'Second',active:true})).id;
+  const role=(await ws(hash(4),a,'role',{id:null,code:'customer',name:'Customer manager',permissions:['customers.manage']})).id;
+  const tailor=(await ws(hash(4),a,'role',{id:null,code:'tailor',name:'Tailor',permissions:['orders.manage']})).id;
+  await ws(hash(4),a,'invite',{email:'staff@gmail.com',roleId:role,branchIds:[second]});
+  await ws(hash(4),a,'invite',{email:'tailor@gmail.com',roleId:tailor,branchIds:[aMain]});
+  await begin('staff-sub','staff@gmail.com',hash(7));await mfa(hash(7),hash(8),'staffCipher');
+  await begin('tailor-sub','tailor@gmail.com',hash(9));await mfa(hash(9),hash(10),'tailorCipher');
+  await db.exec('reset role');
+  await db.exec(await read('db/migrations/004_customers_measurements.sql'));
+
+  await db.exec(await read('db/migrations/005_stitching_orders.sql'));
+
+  await db.exec(await read('db/migrations/006_courses_students.sql'));
+  await db.exec(await read('db/migrations/007_student_portal_media.sql'));
+  await db.exec('set role tailo_boutique_runtime');
+  const {randomUUID}=await import('node:crypto');
+  const call=(t,tenant,action,data={})=>q('select tailo.v106_training($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
+  const own=(action,data={})=>call(hash(4),a,action,data);
+  await assert.rejects(db.query('select * from tailo.training_students'),/permission denied/);
+  await assert.rejects(call(hash(8),a,'setup'),/course_permission_required/);
+  await assert.rejects(call(hash(4),b,'setup'),/tenant_access_required/);
+
+  const sid=randomUUID(),vid=randomUUID(),lid=randomUUID(),textId=randomUUID(),eid=randomUUID();
+  await own('student_save',{studentId:sid,branchId:aMain,customerId:null,name:'Kavya Rao',phone:'',email:'',consent:true});
+  const manage=(action,data={})=>q('select tailo.v107_manage($1,$2,$3,$4::jsonb) result',[hash(4),a,action,JSON.stringify(data)]);
+  const learner=(action,data={},token=hash(20))=>q('select tailo.v107_learner($1,$2,$3::jsonb) result',[token,action,JSON.stringify(data)]);
+  const login=(sub,email)=>q("select tailo.v107_begin($1,$2,'Student',$3) result",[sub,email,hash(20)]);
+  assert.equal(await login('admin-sub','admin@gmail.com'),false);
+  await manage('invite',{studentId:sid,email:'admin@gmail.com'});
+  assert.equal(await login('wrong-sub','admin@gmail.com'),false);
+  assert.equal(await login('admin-sub','admin@gmail.com'),true);
+  assert.equal((await learner('session')).state,'authenticated');
+  assert.equal((await learner('session',{},hash(4))).state,'anonymous');
+  assert.equal((await manage('student_access',{studentId:sid})).state,'accepted');
+  await own('course_create',{courseId:randomUUID(),versionId:vid,branchId:aMain,title:'Blouse video'});
+  await own('course_save',{versionId:vid,title:'Blouse video',description:'Practice',mode:'recorded',feeMode:'once',fee:50000,installments:1,accessMode:'days',accessDays:90,paymentGate:'full',previewSeconds:5,completionPercent:90});
+  await own('lesson_save',{versionId:vid,lessonId:lid,moduleName:'Intro',title:'Video lesson',position:1,kind:'video',content:'Private notes',previewOverride:null});
+  await own('lesson_save',{versionId:vid,lessonId:textId,moduleName:'Intro',title:'Notes',position:2,kind:'text',content:'Private notes',previewOverride:null});
+  await assert.rejects(own('course_publish',{versionId:vid}),/video_not_configured/);
+  for(const [kind,durationMs] of [['full',20000],['preview',5000]]){
+   const data={lessonId:lid,kind,mediaId:randomUUID(),bytes:1000,durationMs};
+   await manage('media_check',data);
+   const m=await manage('media_reserve',data);assert.match(m.key,/^training\//);
+   await manage('media_ready',data);
+  }
+  await own('course_publish',{versionId:vid});
+  assert.equal((await learner('catalog',{},null)).length,0);
+  await manage('catalog_set',{versionId:vid,visible:true});
+  assert.equal((await learner('catalog',{},null)).length,1);
+  assert.equal((await learner('public_preview',{versionId:vid,lessonId:lid},null)).bytes,1000);
+  const date=(await db.query("select ((now() at time zone 'Asia/Kolkata')::date)::text date")).rows[0].date;
+  await own('enroll',{enrollmentId:eid,versionId:vid,studentId:sid,batchId:null,startDate:date,expectedFee:50000,discount:0});
+  assert.equal((await learner('course',{enrollmentId:eid})).access.status,'payment_pending');
+  await assert.rejects(learner('media',{enrollmentId:eid,lessonId:lid,kind:'full'}),/lesson_access_required/);
+  assert.equal((await learner('media',{enrollmentId:eid,lessonId:lid,kind:'preview'})).bytes,1000);
+  await own('payment',{enrollmentId:eid,paymentId:randomUUID(),amount:50000,method:'cash',reference:'Test receipt'});
+  assert.equal((await learner('course',{enrollmentId:eid})).access.status,'eligible');
+  assert.equal((await learner('media',{enrollmentId:eid,lessonId:lid,kind:'full'})).bytes,1000);
+
+  await db.exec('reset role');
+  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  await db.exec('set role tailo_admin_runtime');
+  const subs=(action,data={})=>q('select tailo.v112_admin($1,$2,$3::jsonb) result',[hash(2),action,JSON.stringify(data)]);
+  const plan=randomUUID(),period=randomUUID();
+  await subs('plan_save',{id:plan,name:'Test',durationDays:30,trialDays:0,graceDays:0,price:1000,branchLimit:1,features:['training'],active:true});
+  await subs('assign',{id:period,boutiqueId:a,planId:plan,trial:false});
+  await db.exec('reset role');await db.query("update tailo.subscription_periods set starts_on=current_date-40,ends_on=current_date-10 where id=$1",[period]);await db.exec('set role tailo_boutique_runtime');
+  assert.equal((await q('select tailo.v112_boutique($1,$2,$3,$4::jsonb) result',[hash(4),a,'read','{}'])).subscription.state,'expired');
+  assert.equal((await learner('course',{enrollmentId:eid})).access.status,'eligible');
+  assert.equal((await learner('media',{enrollmentId:eid,lessonId:lid,kind:'full'})).bytes,1000);
+  await assert.rejects(own('course_create',{courseId:randomUUID(),versionId:randomUUID(),branchId:aMain,title:'Blocked'}),/subscription_expired/);
+ }finally{await db.close()}
+});
