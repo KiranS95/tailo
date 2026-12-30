@@ -31,3 +31,8 @@ The initial logo and plain-text About read page are development UI; the Super Ad
 - Production build and Wrangler deployment dry-run passed; no real cloud deployment was performed.
 - Browser visual/live interaction testing not available locally (Chromium executable missing). Live Neon and Cloudflare acceptance is required. Kannada labels and preset tailoring fields are initial translations and defaults for pilot review.
 - Synthetic fixtures only. Customer self-service, login/claim and student module remain unimplemented.
+
+## V105 validation
+- TypeScript typecheck, 25 automated tests (all passed), Vite build and Wrangler dry-run succeeded.
+- Embedded PostgreSQL applied 001–005 with prior identities, role and customer records. Verified old measurements and accepted item prices survive template/service edits, tenant and branch restrictions, separate order/finance authorization, no direct table reads, mismatched family/measurement rejection, stale price rejection, capacity count/category/points, transactional booking, idempotency, automatic/manual confirmation, readiness and advance gating, valid stages and partial delivery, refunds and pre-start cancellation. Capacity tests use sequential operations; independent simultaneous Neon connections still require concurrency UAT.
+- No live Neon migration, GitHub upload, Cloudflare deployment or browser UAT performed. Browser binary was missing in the prior release. Initial V105 UI uses primarily English field labels and bilingual navigation. Explicit remaining order scope is listed in V105_RELEASE.md.

@@ -1,7 +1,7 @@
 {
   "name": "tailo",
-  "version": "1.0.4",
-  "description": "Tailo V104 customers and measurements",
+  "version": "1.0.5",
+  "description": "Tailo V105 stitching orders",
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc --noEmit",
