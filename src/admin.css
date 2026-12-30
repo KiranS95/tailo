@@ -88,3 +88,16 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .inset-panel details{border-bottom:1px solid #dbe5e3;padding:.65rem 0}
 .inset-panel summary{cursor:pointer;font-weight:600}
 @media(max-width:760px){.customer-details-grid,.family-grid{grid-template-columns:1fr}.reading-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V105.1 — consistent, responsive order search and action fields. */
+.order-field-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.75rem;min-width:0;font-size:.88rem}
+.order-field-row input,.order-customer-lookup select{font:inherit;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:.45rem;padding:.65rem .75rem;width:100%;min-width:0;height:48px}
+.order-field-row button{height:48px;min-height:48px;padding:.65rem 1rem;white-space:nowrap}
+.order-list-search{margin:.75rem 0 1rem}
+.order-customer-lookup{grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
+.order-lookup-search{display:grid;gap:.35rem;min-width:0}
+.order-customer-select{grid-column:1/-1}
+.order-cancel-form{display:grid;gap:.35rem;margin:1rem 0 0;max-width:100%}
+.order-cancel-form label{font-size:.88rem;color:#334155;font-weight:600}
+@media(max-width:760px){.order-customer-lookup{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){.order-cancel-form .order-field-row{grid-template-columns:minmax(0,1fr)}}
