@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {handleStorefront} from '../worker/storefront-api.ts';
+import {randomToken,tokenHash} from '../worker/auth-crypto.ts';
+const origin='https://tailo.example', token=randomToken(),config={APP_ORIGIN:origin,GOOGLE_CLIENT_ID:'client',GOOGLE_CLIENT_SECRET:'test',TAILO_ADMIN_EMAIL:'admin@gmail.com',AUTH_ENCRYPTION_KEY:randomToken()},tenant='00000000-0000-4000-8000-000000000001';
+const req=(path,data,cookie='',requestOrigin=origin)=>new Request(origin+path,data?{method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json',...(cookie?{Cookie:cookie+'='+token}:{})},body:JSON.stringify(data)}:{headers:cookie?{Cookie:cookie+'='+token}:{}});
+test('V109 storefront API verifies access context and establishes bound OAuth state',async()=>{
+ const calls=[];const store={publicData:async(...a)=>{calls.push(a);return []},customer:async(...a)=>{calls.push(a);return {state:'authenticated'}},manage:async(...a)=>{calls.push(a);return {ok:true}},start:async(...a)=>{calls.push(a)},consume:async()=>null,logout:async()=>{}};
+ const front='/api/customer/store/vani-creations',owner='/api/boutique/storefront/'+tenant;
+ assert.equal((await handleStorefront(req('/api/storefront/directory'),null,store)).status,200);
+ assert.equal((await handleStorefront(req(front,{action:'orders'},'__Host-tailo-boutique-session'),config,store)).status,401);
+ assert.equal((await handleStorefront(req(owner,{action:'setup'},'__Host-tailo-customer-session'),config,store)).status,401);
+ assert.equal((await handleStorefront(req(owner,{action:'setup'},'__Host-tailo-boutique-session','https://evil.example'),config,store)).status,403);
+ assert.equal((await handleStorefront(req(front,{action:'orders'},'__Host-tailo-customer-session'),config,store)).status,200);
+ assert.equal(calls.at(-1)[0],await tokenHash(token));
+ assert.equal((await handleStorefront(req(owner,{action:'setup'},'__Host-tailo-boutique-session'),config,store)).status,200);
+ assert.equal(calls.at(-1)[1],tenant);
+ const start=await handleStorefront(req('/api/customer/auth/google/start',{slug:'vani-creations'}),config,store);assert.equal(start.status,200);
+ const u=new URL((await start.json()).authorizationUrl);assert.equal(u.origin,'https://accounts.google.com');assert.equal(u.searchParams.get('redirect_uri'),origin+'/api/auth/callback/google');assert.equal(u.searchParams.get('code_challenge_method'),'S256');assert.equal(calls.at(-1)[4],'vani-creations');assert.ok(start.headers.get('set-cookie').includes('__Host-tailo-customer-oauth='));
+ const failed=await handleStorefront(req('/api/auth/callback/google?state='+randomToken()+'&code=x'),config,store);assert.equal(failed.status,303);assert.equal(failed.headers.get('Location'),'/stores?signin=failed');
+});

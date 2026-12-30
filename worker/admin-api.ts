@@ -2,7 +2,7 @@ import type {AdminStore} from './admin-store';
 import {base64url,sha256,tokenHash,randomToken,encryptSecret,decryptSecret,newTotpSecret,checkTotp,verifiedGoogleIdentity} from './auth-crypto.ts';
 export interface AuthConfig { APP_ORIGIN:string; GOOGLE_CLIENT_ID:string; GOOGLE_CLIENT_SECRET:string; TAILO_ADMIN_EMAIL:string; AUTH_ENCRYPTION_KEY:string; }
 const SESSION='__Host-tailo-session',OAUTH='__Host-tailo-oauth';
-const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
+const headers={'X-Robots-Tag':'noindex, nofollow','Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
 export function json(data:unknown,status=200,cookies:string[]=[]){const h=new Headers(headers);for(const c of cookies)h.append('Set-Cookie',c);return Response.json(data,{status,headers:h})}
 export function redirect(path:string,cookies:string[]=[]){const h=new Headers({...headers,Location:path});for(const c of cookies)h.append('Set-Cookie',c);return new Response(null,{status:303,headers:h})}
 export function cookie(name:string,value:string,maxAge:number){return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`}
@@ -55,7 +55,7 @@ export async function handleAdmin(request:Request,c:AuthConfig|null,store:AdminS
    const google=new URL('https://accounts.google.com/o/oauth2/v2/auth');
    for(const [k,v] of Object.entries({client_id:c.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',state,nonce,
      code_challenge:base64url(await sha256(verifier)),code_challenge_method:'S256',prompt:'select_account'}))google.searchParams.set(k,v);
-   return json({authorizationUrl:google.toString()},200,[cookie(OAUTH,browser,600),cookie("__Host-tailo-boutique-oauth","",0)]);
+   return json({authorizationUrl:google.toString()},200,[cookie(OAUTH,browser,600),cookie("__Host-tailo-boutique-oauth","",0),cookie('__Host-tailo-customer-oauth','',0)]);
   }
   if(path==='/api/auth/callback/google'&&request.method==='GET'){
    const failed=()=>redirect('/admin?signin=failed',[cookie(OAUTH,'',0)]);

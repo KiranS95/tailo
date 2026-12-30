@@ -84,7 +84,7 @@ export async function handleBoutique(request:Request,c:Config|null,store:Boutiqu
    await store.start(await tokenHash(state),await tokenHash(browser),verifier,nonce);
    const google=new URL('https://accounts.google.com/o/oauth2/v2/auth');
    for(const [k,v] of Object.entries({client_id:c.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',state,nonce,code_challenge:base64url(await sha256(verifier)),code_challenge_method:'S256',prompt:'select_account'}))google.searchParams.set(k,v);
-   return json({authorizationUrl:google.toString()},200,[cookie(OAUTH,browser,600),cookie('__Host-tailo-oauth','',0)]);
+   return json({authorizationUrl:google.toString()},200,[cookie(OAUTH,browser,600),cookie('__Host-tailo-oauth','',0),cookie('__Host-tailo-customer-oauth','',0)]);
   }
   if(path==='/api/auth/callback/google'&&request.method==='GET'){
    const failed=()=>redirect('/boutique?signin=failed',[cookie(OAUTH,'',0)]);
