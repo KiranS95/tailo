@@ -18,6 +18,7 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | V108 follow-on | Remaining billing/finance, finer-grained metering and customer/student event notifications remain (see V108_RELEASE and V108_1_RELEASE). |
 | V109 | Opt-in storefront and directory; customer Google registration and verified owner linking; privacy-controlled measurement history; stitching and shop requests and tracking. See V109_RELEASE. |
 | V109 follow-on | Languages/translations, configurable masters, branding, advanced service filters, imports, support/help. |
-| V110 | Comprehensive integration, tenant security, recovery, backups, documentation, user acceptance and pilot launch. |
+| V110 | Assignment/assessment submissions, trainer grading and feedback, attendance/score/fee/completion criteria, certificate issue/revoke, private print and minimal QR verification. See V110_RELEASE. |
+| Final pilot | Complete remaining confirmed features, comprehensive integration, tenant security, recovery, backups, documentation, user acceptance and pilot launch. |
 
 The release numbers are planning identifiers, not promises about date or effort. Review each module's field and UI decisions before implementing. All 41 FRs remain in scope; cross-cutting security/data rules apply to every increment, and feature order may be adjusted without deleting confirmed requirements. Finish means functional pilot validated by Kiran, documents reconciled, source and migration versions preserved, and recovery/security/financial acceptance recorded.

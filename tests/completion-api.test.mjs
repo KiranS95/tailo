@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {handleCompletion} from '../worker/completion-api.ts';
+import {randomToken,tokenHash} from '../worker/auth-crypto.ts';
+const origin='https://tailo.example',token=randomToken(),config={APP_ORIGIN:origin,GOOGLE_CLIENT_ID:'client',GOOGLE_CLIENT_SECRET:'secret',TAILO_ADMIN_EMAIL:'admin@gmail.com',AUTH_ENCRYPTION_KEY:randomToken()},tenant='00000000-0000-4000-8000-000000000001';
+const req=(path,data,cookie='',requestOrigin=origin)=>new Request(origin+path,data?{method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json',...(cookie?{Cookie:cookie+'='+token}:{})},body:JSON.stringify(data)}:{headers:cookie?{Cookie:cookie+'='+token}:{}});
+test('V110 completion API role cookies, same origin, allowlists and public verification',async()=>{
+ const calls=[];const store={manage:async(...a)=>{calls.push(a);return {ok:true}},student:async(...a)=>{calls.push(a);return {ok:true}},verify:async(id)=>({id,status:'valid',course:'Blouse stitching'})};
+ const owner='/api/boutique/completion/'+tenant,student='/api/student/completion';
+ assert.equal((await handleCompletion(req(owner,{action:'review'},'__Host-tailo-learner-session'),config,store)).status,401);
+ assert.equal((await handleCompletion(req(student,{action:'summary'},'__Host-tailo-boutique-session'),config,store)).status,401);
+ assert.equal((await handleCompletion(req(student,{action:'summary'},'__Host-tailo-learner-session','https://evil.example'),config,store)).status,403);
+ assert.equal((await handleCompletion(req(student,{action:'grade'},'__Host-tailo-learner-session'),config,store)).status,400);
+ assert.equal((await handleCompletion(req(owner,{action:'review'},'__Host-tailo-boutique-session'),config,store)).status,200);assert.equal(calls.at(-1)[0],await tokenHash(token));assert.equal(calls.at(-1)[1],tenant);
+ assert.equal((await handleCompletion(req(student,{action:'summary'},'__Host-tailo-learner-session'),config,store)).status,200);
+ assert.equal(calls.at(-1)[0],await tokenHash(token));assert.equal(calls.at(-1)[1],'summary');
+ const pub=await handleCompletion(req('/api/certificate/'+tenant),null,store);assert.equal(pub.status,200);assert.equal(pub.headers.get('x-robots-tag'),'noindex, nofollow');assert.equal((await pub.json()).status,'valid');
+ assert.equal((await handleCompletion(req('/api/certificate/not-a-uuid'),config,store)).status,404);
+ assert.equal((await handleCompletion(req('/api/certificate/'+tenant),null,{...store,verify:async()=>null})).status,404);
+ const res=await handleCompletion(req(owner,{action:'review'},'__Host-tailo-boutique-session'),config,{...store,manage:async()=>{throw Error('private credential detail')}});assert.equal(res.status,503);assert.ok(!(await res.text()).includes('private credential detail'));
+});

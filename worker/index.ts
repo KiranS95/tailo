@@ -7,6 +7,7 @@ import {handleCustomers,customerStore} from './customer-api';
 import {handleOrders,orderStore} from './order-api';
 import {handleTraining,trainingStore} from './training-api';
 import {handleLearner,learnerStore,type MediaBucket} from './learner-api';
+import {handleCompletion,completionStore} from './completion-api';
 import {handleStorefront,storefrontStore} from './storefront-api';
 import {handleSubscription,subscriptionStore} from './subscription-api';
 import {handleFinance,financeStore} from './finance-api';
@@ -20,8 +21,9 @@ interface Env extends Partial<AuthConfig>{
 export default {
  async fetch(request:Request,env:Env):Promise<Response>{
   const path=new URL(request.url).pathname;
-  if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')||path.startsWith('/api/boutique/')||path.startsWith('/api/student/')||path.startsWith('/api/customer/')||path.startsWith('/api/storefront/')){
+  if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')||path.startsWith('/api/boutique/')||path.startsWith('/api/student/')||path.startsWith('/api/customer/')||path.startsWith('/api/storefront/')||path.startsWith('/api/certificate/')){
    const config={APP_ORIGIN:env.APP_ORIGIN||'',GOOGLE_CLIENT_ID:env.GOOGLE_CLIENT_ID||'',GOOGLE_CLIENT_SECRET:env.GOOGLE_CLIENT_SECRET||'',TAILO_ADMIN_EMAIL:env.TAILO_ADMIN_EMAIL||'',AUTH_ENCRYPTION_KEY:env.AUTH_ENCRYPTION_KEY||''};
+   if(path.startsWith("/api/certificate/")||path==="/api/student/completion"||path.startsWith("/api/boutique/completion/"))return handleCompletion(request,config,env.BOUTIQUE_DATABASE_URL?completionStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/customer/")||path.startsWith("/api/storefront/")||path.startsWith("/api/boutique/storefront/")||(path==="/api/auth/callback/google"&&getCookie(request,"__Host-tailo-customer-oauth")))return handleStorefront(request,config,env.BOUTIQUE_DATABASE_URL?storefrontStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/student/")||path.startsWith("/api/boutique/learner/"))return handleLearner(request,config,env.BOUTIQUE_DATABASE_URL?learnerStore(env.BOUTIQUE_DATABASE_URL):null,env.TRAINING_MEDIA||null);
    if(path==="/api/admin/subscriptions")return handleSubscription(request,config,env.ADMIN_DATABASE_URL?subscriptionStore(env.ADMIN_DATABASE_URL,true):null,true);
