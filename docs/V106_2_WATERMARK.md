@@ -10,3 +10,6 @@ JOIN tailo.learner_google_identity i ON i.user_id=p.id
 WHERE p.id = 'REPLACE_WITH_VIEWER_UUID'::uuid;
 ```
 This lookup is not exposed publicly. Dedicated Super Admin lookup UI remains follow-on. Viewer ID display avoids exposing email/phone in the footage.
+
+## V106.2.1 follow-up
+Per Kiran’s request, the moving watermark now displays the authenticated account login email instead of the opaque UUID. The private session already returns this email, so no migration is required; migration 009 stays in place. The public and unpaid preview remain unpersonalized. Email can become visible to others if a screen or recording is shared; disclose this in student onboarding/privacy notice. The watermark is not proof of an individual’s responsibility.
