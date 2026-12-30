@@ -18,6 +18,12 @@
       "/learn/*"
     ]
   },
+  "r2_buckets": [
+  {
+    "binding": "TRAINING_MEDIA",
+    "bucket_name": "tailo-training-private"
+  }
+],
   "observability": {
     "enabled": true
   },
