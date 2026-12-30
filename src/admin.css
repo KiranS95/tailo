@@ -75,3 +75,16 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .checks label{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
 .checks input[type=checkbox]{width:auto;accent-color:#0f766e}
 @media(max-width:760px){.boutique-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.inset-panel{background:#f7faf9;border:1px solid #dbe5e3;border-radius:.65rem;padding:1rem;margin:1rem 0}
+.customer-details-grid,.reading-grid,.family-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:.8rem 0 1rem}
+.customer-details-grid>div,.reading-grid>div{display:grid;gap:.25rem;overflow-wrap:anywhere}
+.customer-details-grid small,.reading-grid small,.family-card small,.history-item small{display:block;color:#64748b;font-size:.8rem}
+.family-card{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.95rem;border:1px solid #dbe5e3;border-radius:.6rem}
+.family-card strong{overflow-wrap:anywhere}
+.history-list{display:grid;gap:.75rem;margin:1rem 0}
+.history-item,.field-editor{background:white;border:1px solid #dbe5e3;border-radius:.6rem;padding:.9rem}
+.history-item .panel-title{margin:0}
+.pagination{justify-content:flex-end;margin-top:.85rem;font-size:.85rem;color:#64748b}
+.inset-panel details{border-bottom:1px solid #dbe5e3;padding:.65rem 0}
+.inset-panel summary{cursor:pointer;font-weight:600}
+@media(max-width:760px){.customer-details-grid,.family-grid{grid-template-columns:1fr}.reading-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

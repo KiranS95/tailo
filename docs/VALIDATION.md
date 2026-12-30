@@ -24,3 +24,10 @@ The initial logo and plain-text About read page are development UI; the Super Ad
 - Vite production build passed. Wrangler deployment dry-run passed (no live deployment performed).
 - Browser smoke test could not launch: Chromium system wrapper points to a missing executable. Live browser verification, Google OAuth sign-in and Neon deployment are pending pilot acceptance.
 - Test identities and data are synthetic and created only in isolated test databases. Do not run test fixtures against Neon.
+
+## V104 validation
+- TypeScript typecheck and 23 automated tests passed, inclusive of V101/V102/V103 regression tests.
+- Isolated PGlite database applied 001 through 004 while retaining existing admin/owner/staff sessions and tenant records. Validated role/branch access, no direct table reads, tenant isolation, shared contact numbers, consent, independent family histories, template presets and version conflicts, required measurements/ranges/precision, future date, archiving, and unchanged older measurements after template revisions.
+- Production build and Wrangler deployment dry-run passed; no real cloud deployment was performed.
+- Browser visual/live interaction testing not available locally (Chromium executable missing). Live Neon and Cloudflare acceptance is required. Kannada labels and preset tailoring fields are initial translations and defaults for pilot review.
+- Synthetic fixtures only. Customer self-service, login/claim and student module remain unimplemented.
