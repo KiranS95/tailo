@@ -68,3 +68,10 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 @media(max-width:1050px){.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.admin-layout{grid-template-columns:1fr}.admin-sidebar{padding:.75rem 1rem;border-right:0;border-bottom:1px solid #dae5e3;gap:.5rem}.nav-title{display:none}.admin-sidebar nav{display:flex;flex-direction:row;overflow-x:auto}.nav-button{white-space:nowrap}.sidebar-bottom{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:0;padding-top:.6rem}.sidebar-bottom small{flex:1}.sidebar-bottom .wide{width:auto;margin-left:auto}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.metric{padding:.9rem}.metric strong{font-size:1.6rem}.form-grid{grid-template-columns:1fr}.panel{padding:1rem}.filter-row{flex-direction:column}.activity time{font-size:.7rem}.header-actions{gap:.6rem}.header-admin{font-size:.8rem}.admin-content{padding:1rem}}
 @media(max-width:350px){.metric-grid{grid-template-columns:1fr}.header-admin{max-width:75px}}
+.boutique-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.permission-list{display:flex;flex-wrap:wrap;gap:.5rem}
+.checks{border:1px solid #dbe5e3;border-radius:.65rem;padding:.8rem;display:grid;gap:.6rem}
+.checks legend{font-size:.85rem;color:#334155;font-weight:650}
+.checks label{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.checks input[type=checkbox]{width:auto;accent-color:#0f766e}
+@media(max-width:760px){.boutique-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

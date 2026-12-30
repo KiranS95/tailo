@@ -1,22 +1,22 @@
-# Tailo V102 — Super Admin development release
+# Tailo V103 — Boutique Access development release
 
-**Existing deployment:** https://tailo.kskiranswamy.workers.dev/  
-**Repository:** KiranS95/tailo, existing main branch.  
-**Database:** Neon project tailo-dev, existing production branch (development data only).
+Existing Cloudflare Worker: https://tailo.kskiranswamy.workers.dev/
+Existing GitHub repository: KiranS95/tailo, main.
+Existing Neon project: tailo-dev, production branch (pilot data only).
 
-V102 extends the working V101 public foundation. The admin module now has Google sign-in with a verified owner-email restriction and mandatory Tailo TOTP authenticator MFA; dashboard; manual boutique registration with a default branch and controlled approval/rejection/suspension; audit events; and KiMis Digital About editor with English/Kannada draft, preview and publication. Registration and business transactions for customers/staff remain disabled.
+V103 adds owner authorization, boutique sign-in, selectable tenant workspaces, branch entitlements and management, configurable staff roles and branch access, and contact/MFA settings. It keeps existing V102 admin authentication, data and published About content.
 
 ## Upgrade
-Do not create another repository, Cloudflare Worker, or Neon project. Do not rerun 001. Follow [V102 upgrade and verification](docs/V102_RELEASE.md) in order. Run 002 in the existing DB, create the restricted admin runtime role, upload V102 files into the existing repo root, and configure only the necessary authentication secrets. The public V101 role and DATABASE_URL remain unchanged.
+Follow [V103 upgrade and acceptance](docs/V103_RELEASE.md). Do NOT recreate the database or rerun 001 or 002. Run migration 003 and create the restricted boutique runtime role, then upload the new repository files and configure BOUTIQUE_DATABASE_URL. Existing secrets and OAuth redirect URI remain unchanged.
 
-The admin URL is /admin. It deliberately fails closed until its secrets and database migration are configured.
+- Super Admin: /admin
+- Boutique owner and staff: /boutique
+- Health: /api/health
 
 ## Development
-Node.js 24. `npm ci` then `npm run verify`. `npm run deploy:dry-run` validates the bundle. Use `npm run dev` only with an isolated database and appropriate local configuration. Never upload credentials or use an owner connection in a Worker.
+Node 24. npm ci; npm run verify; npm run deploy:dry-run. Use an isolated development database for local testing, not the existing live database. Never upload passwords, secrets or database owner credentials.
 
-## Scope
-V102 is a pilot-development increment, not production-ready authentication. Only the explicitly authorized Google identity can bootstrap the first Super Admin. Email/password and WhatsApp number/password for other roles, verified email recovery, staff authorization, subscription configuration, customer data, tailoring, courses, products and finance are later approved increments. The company editor supports text, not arbitrary HTML, so user-supplied content is never interpreted as executable markup. Logo variants and rich-text/image publishing are later increments.
+## Scope and limitations
+Google login for the invited pilot users (verified Gmail or Workspace identity); owner MFA required and staff MFA configurable, with existing authenticator enrollment retained. Email/password, verified recovery, self-registration and the customer/student login remain future work. No automated email invites: authorize the address and manually share the workspace URL. Permissions for future business modules are defined but those modules are not implemented yet. Subscription billing and automated entitlement changes are not implemented: Super Admin manually sets the branch allowance in this release.
 
-See [roadmap](docs/ROADMAP.md), [architecture](docs/ARCHITECTURE.md), [decisions](docs/DECISIONS.md) and [SRS](docs/Tailo_SRS_V101.md). The original V101 installation guide is retained for reference only in docs/README_V101.md.
-
-Release: Tailo V102
+See [roadmap](docs/ROADMAP.md), [latest decisions](docs/DECISIONS.md), and [SRS baseline](docs/Tailo_SRS_V101.md).

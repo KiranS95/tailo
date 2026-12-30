@@ -5,11 +5,11 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | Release | Deliverable and acceptance |
 | --- | --- |
 | V101 | Live technical foundation; verified frontend, health, public database-backed About, bilingual switching, restricted public role. Complete. |
-| V102 | Super Admin secure Google + TOTP, dashboard, boutique approval/default branch, public About draft and publication. Code + local tests delivered; live setup/acceptance pending. |
-| V103 | Verified owner/staff identity and permissions, bootstrap/assignment, branch settings, subscription entitlements, masters and shared app shell. Extend approved Google/email/password and secure recovery, with customer identity later; tenant-negative tests. |
+| V102 | Super Admin secure Google + TOTP, dashboard, boutique approval/default branch, public About draft and publication. Live Super Admin sign-in, dashboard, boutique registration/activation verified by Kiran; About edit acceptance not separately confirmed. |
+| V103 | V103 initial boutique portal: verified Google owner/staff invitations, configurable roles and assigned branches, manual branch entitlement, contact settings, staff MFA configuration, shared shell, tenant-negative tests. Email/password and recovery, broader subscription entitlements, master templates and self-registration follow; customer identity later. |
 | V104 | Customer/Users module, family profiles, versioned measurements and templates. Customer Google/WhatsApp-number password and secure linking; no SMS OTP. |
 | V105 | Design/garment, orders, configurable stitching workflow/readiness, booking capacity, estimates, manual payments and receipts, deadline dashboard. |
-| V106 | Courses, classes, students, materials, assignments/assessments, fees, access and optional certificates. |
+| V106 | Courses, classes, students, materials, assignments/assessments, fees, access and optional certificates; private R2 videos, per-course/per-video previews and progress/completion tracking. |
 | V107 | Product categories/variants, stock movements, reservations, sales and pickup; inventory and shop operations. |
 | V108 | Shared finance, billing incl. GST where validated, reports, configurable notifications, subscription management and expiry continuity. |
 | V109 | Languages/translations, configurable masters, branding, branch limits, public directory and service filters, imports, support/help. |

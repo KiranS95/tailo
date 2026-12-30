@@ -11,7 +11,9 @@
       "/api",
       "/api/*",
       "/admin",
-      "/admin/*"
+      "/admin/*",
+      "/boutique",
+      "/boutique/*"
     ]
   },
   "observability": {

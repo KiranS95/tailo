@@ -2,15 +2,19 @@ import {neon} from '@neondatabase/serverless';
 import {handleApi,type AboutContent} from './api';
 import {handleAdmin,type AuthConfig} from './admin-api';
 import {adminStore} from './admin-store';
+import {handleBoutique,boutiqueStore,handleOwnerAdmin} from './boutique-api';
+import {getCookie} from './admin-api';
 interface Env extends Partial<AuthConfig>{
- DATABASE_URL?:string; ADMIN_DATABASE_URL?:string;
+ DATABASE_URL?:string; ADMIN_DATABASE_URL?:string; BOUTIQUE_DATABASE_URL?:string;
  ASSETS:{fetch(request:Request):Promise<Response>};
 }
 export default {
  async fetch(request:Request,env:Env):Promise<Response>{
   const path=new URL(request.url).pathname;
-  if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')){
+  if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')||path.startsWith('/api/boutique/')){
    const config={APP_ORIGIN:env.APP_ORIGIN||'',GOOGLE_CLIENT_ID:env.GOOGLE_CLIENT_ID||'',GOOGLE_CLIENT_SECRET:env.GOOGLE_CLIENT_SECRET||'',TAILO_ADMIN_EMAIL:env.TAILO_ADMIN_EMAIL||'',AUTH_ENCRYPTION_KEY:env.AUTH_ENCRYPTION_KEY||''};
+   if(path.startsWith("/api/admin/access/"))return handleOwnerAdmin(request,config,env.ADMIN_DATABASE_URL);
+   if(path.startsWith("/api/boutique/")||(path==="/api/auth/callback/google"&&getCookie(request,"__Host-tailo-boutique-oauth")))return handleBoutique(request,config,env.BOUTIQUE_DATABASE_URL?boutiqueStore(env.BOUTIQUE_DATABASE_URL):null);
    try{return await handleAdmin(request,config,env.ADMIN_DATABASE_URL?adminStore(env.ADMIN_DATABASE_URL):null)}catch{return Response.json({error:'Administration service temporarily unavailable'},{status:503,headers:{'Cache-Control':'no-store'}})}
   }
   if(path==='/api'||path.startsWith('/api/')){

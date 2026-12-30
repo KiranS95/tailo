@@ -19,15 +19,15 @@ async function importKey(key:string){
   const raw=decode64(key);if(raw.length!==32)throw Error('invalid key length');
   return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
 }
-export async function encryptSecret(value:string,key:string){
+export async function encryptSecret(value:string,key:string,context="tailo-admin-totp-v102"){
   const iv=randomBytes(12),k=await importKey(key);
-  const bytes=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('tailo-admin-totp-v102')},k,enc.encode(value)));
+  const bytes=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(context)},k,enc.encode(value)));
   return base64url(iv)+'.'+base64url(bytes);
 }
-export async function decryptSecret(cipher:string,key:string){
+export async function decryptSecret(cipher:string,key:string,context="tailo-admin-totp-v102"){
   const parts=cipher.split('.');if(parts.length!==2)throw Error('invalid cipher');
   const iv=decode64(parts[0]);if(iv.length!==12)throw Error('invalid nonce');
-  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode('tailo-admin-totp-v102')},await importKey(key),decode64(parts[1]));
+  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:enc.encode(context)},await importKey(key),decode64(parts[1]));
   return dec.decode(clear);
 }
 export const newTotpSecret=()=>base32.encode(randomBytes(20),{padding:false});
@@ -36,12 +36,14 @@ export async function checkTotp(secret:string,token:string,epoch=Date.now()/1000
   const r=await verifyTotp({secret,token,crypto:otpCrypto,base32,algorithm:'sha1',digits:6,period:30,epoch,epochTolerance:30});
   return r.valid?r.timeStep:null;
 }
-export async function verifiedGoogleIdentity(idToken:string,clientId:string,nonce:string,adminEmail:string){
+export async function verifiedGoogleIdentity(idToken:string,clientId:string,nonce:string,adminEmail?:string){
   const {payload}=await jwtVerify(idToken,googleKeys,{issuer:['https://accounts.google.com','accounts.google.com'],
     audience:clientId,algorithms:['RS256'],maxTokenAge:'10m',requiredClaims:['exp','iat','sub','nonce','email','email_verified']});
   if(payload.nonce!==nonce||payload.email_verified!==true||typeof payload.email!=='string'||
-    payload.email.toLowerCase()!==adminEmail.toLowerCase()||typeof payload.sub!=='string'||
+    (adminEmail!==undefined&&payload.email.toLowerCase()!==adminEmail.toLowerCase())||typeof payload.sub!=='string'||
     !payload.sub||payload.sub.length>255||(payload.azp!==undefined&&payload.azp!==clientId)||
     (Array.isArray(payload.aud)&&payload.aud.length>1&&payload.azp!==clientId))throw Error('identity not allowed');
-  return {sub:payload.sub,email:payload.email.toLowerCase(),name:(typeof payload.name==='string'?payload.name.trim():'').slice(0,200)||'Super Admin'};
+  if(adminEmail===undefined&&!payload.email.toLowerCase().endsWith('@gmail.com')&&
+     !(typeof payload.hd==='string'&&payload.email.toLowerCase().endsWith('@'+payload.hd.toLowerCase())))throw Error('authoritative Google email required');
+  return {sub:payload.sub,email:payload.email.toLowerCase(),name:(typeof payload.name==='string'?payload.name.trim():'').slice(0,200)||(adminEmail?'Super Admin':'Tailo user')};
 }

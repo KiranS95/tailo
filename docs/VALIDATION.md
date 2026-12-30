@@ -16,3 +16,11 @@ The initial logo and plain-text About read page are development UI; the Super Ad
 - TypeScript compilation, production React build, Wrangler deployment dry run passed.
 - 16 Node tests passed: original V101 API/schema tests plus V102 state/CSRF/MFA/crypto validation and embedded PostgreSQL migration, role isolation, MFA replay/rate limiting, boutique approval and About versioning.
 - The local headless browser executable could not launch because Chromium's binary is missing. Browser-flow checks and responsive UI verification must be performed against the deployed app. No live Google OAuth, live Neon V102 migration, Cloudflare deployment or credential configuration was attempted. No claim of production readiness.
+
+## V103 validation (30 December 2026)
+- TypeScript typecheck passed.
+- All 20 automated Node tests passed (V101/V102 regression and V103 API/schema tests).
+- PostgreSQL-compatible PGlite applied 001, 002 and 003 in sequence to an isolated test database with existing admin and two boutique records. Checked data preservation, shared Google identity, owner invitations, MFA, role assignments, branch limits, cross-tenant negative tests, staff permissions, optional staff MFA and policy change, access revocation and suspension.
+- Vite production build passed. Wrangler deployment dry-run passed (no live deployment performed).
+- Browser smoke test could not launch: Chromium system wrapper points to a missing executable. Live browser verification, Google OAuth sign-in and Neon deployment are pending pilot acceptance.
+- Test identities and data are synthetic and created only in isolated test databases. Do not run test fixtures against Neon.

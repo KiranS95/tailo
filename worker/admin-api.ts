@@ -3,16 +3,16 @@ import {base64url,sha256,tokenHash,randomToken,encryptSecret,decryptSecret,newTo
 export interface AuthConfig { APP_ORIGIN:string; GOOGLE_CLIENT_ID:string; GOOGLE_CLIENT_SECRET:string; TAILO_ADMIN_EMAIL:string; AUTH_ENCRYPTION_KEY:string; }
 const SESSION='__Host-tailo-session',OAUTH='__Host-tailo-oauth';
 const headers={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
-function json(data:unknown,status=200,cookies:string[]=[]){const h=new Headers(headers);for(const c of cookies)h.append('Set-Cookie',c);return Response.json(data,{status,headers:h})}
-function redirect(path:string,cookies:string[]=[]){const h=new Headers({...headers,Location:path});for(const c of cookies)h.append('Set-Cookie',c);return new Response(null,{status:303,headers:h})}
-function cookie(name:string,value:string,maxAge:number){return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`}
-function getCookie(request:Request,name:string){const val=(request.headers.get('Cookie')||'').split(';').map(c=>c.trim()).find(c=>c.startsWith(name+'='))?.slice(name.length+1);return val&&/^[A-Za-z0-9_-]{43}$/.test(val)?val:null}
-function validConfig(c:AuthConfig|null):c is AuthConfig {
+export function json(data:unknown,status=200,cookies:string[]=[]){const h=new Headers(headers);for(const c of cookies)h.append('Set-Cookie',c);return Response.json(data,{status,headers:h})}
+export function redirect(path:string,cookies:string[]=[]){const h=new Headers({...headers,Location:path});for(const c of cookies)h.append('Set-Cookie',c);return new Response(null,{status:303,headers:h})}
+export function cookie(name:string,value:string,maxAge:number){return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`}
+export function getCookie(request:Request,name:string){const val=(request.headers.get('Cookie')||'').split(';').map(c=>c.trim()).find(c=>c.startsWith(name+'='))?.slice(name.length+1);return val&&/^[A-Za-z0-9_-]{43}$/.test(val)?val:null}
+export function validConfig(c:AuthConfig|null):c is AuthConfig {
  if(!c)return false;try{const u=new URL(c.APP_ORIGIN);return u.protocol==='https:'&&u.origin===c.APP_ORIGIN&&!!c.GOOGLE_CLIENT_ID&&!!c.GOOGLE_CLIENT_SECRET&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.TAILO_ADMIN_EMAIL)&&/^[A-Za-z0-9_-]{43}$/.test(c.AUTH_ENCRYPTION_KEY)}catch{return false}
 }
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const text=(v:unknown,max:number,min=0):v is string=>typeof v==='string'&&v.length<=max&&v.trim().length>=min;
-async function body(request:Request):Promise<Record<string,unknown>> {
+export async function body(request:Request):Promise<Record<string,unknown>> {
  if(!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')||!request.body)throw new InputError('Invalid request');
  const reader=request.body.getReader(),parts:Uint8Array[]=[];let count=0;
  try {for(;;){const {done,value}=await reader.read();if(done)break;count+=value.length;if(count>60000){await reader.cancel();throw new InputError('Payload too large')}parts.push(value)}}
@@ -22,7 +22,7 @@ async function body(request:Request):Promise<Record<string,unknown>> {
  if(!v||typeof v!=='object'||Array.isArray(v))throw new InputError('Invalid request');
  return v as Record<string,unknown>;
 }
-class InputError extends Error {}
+export class InputError extends Error {}
 export function validateAbout(input:Record<string,unknown>){
  if(!text(input.companyName,200,1)||!text(input.tagline,200)||!text(input.website,500)||!text(input.contactEmail,254)||!text(input.contactPhone,40))throw new InputError('Invalid company information');
  if(input.website){try{const w=new URL(input.website);if(w.protocol!=='https:'||w.username||w.password)throw Error()}catch{throw new InputError('Website must be an HTTPS URL')}}
@@ -55,7 +55,7 @@ export async function handleAdmin(request:Request,c:AuthConfig|null,store:AdminS
    const google=new URL('https://accounts.google.com/o/oauth2/v2/auth');
    for(const [k,v] of Object.entries({client_id:c.GOOGLE_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',state,nonce,
      code_challenge:base64url(await sha256(verifier)),code_challenge_method:'S256',prompt:'select_account'}))google.searchParams.set(k,v);
-   return json({authorizationUrl:google.toString()},200,[cookie(OAUTH,browser,600)]);
+   return json({authorizationUrl:google.toString()},200,[cookie(OAUTH,browser,600),cookie("__Host-tailo-boutique-oauth","",0)]);
   }
   if(path==='/api/auth/callback/google'&&request.method==='GET'){
    const failed=()=>redirect('/admin?signin=failed',[cookie(OAUTH,'',0)]);

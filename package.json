@@ -1,7 +1,7 @@
 {
   "name": "tailo",
-  "version": "1.0.2",
-  "description": "Tailo V102 Super Admin development",
+  "version": "1.0.3",
+  "description": "Tailo V103 boutique access",
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc --noEmit",
