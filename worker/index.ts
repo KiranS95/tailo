@@ -5,6 +5,7 @@ import {adminStore} from './admin-store';
 import {handleBoutique,boutiqueStore,handleOwnerAdmin} from './boutique-api';
 import {handleCustomers,customerStore} from './customer-api';
 import {handleOrders,orderStore} from './order-api';
+import {handleTraining,trainingStore} from './training-api';
 import {getCookie} from './admin-api';
 interface Env extends Partial<AuthConfig>{
  DATABASE_URL?:string; ADMIN_DATABASE_URL?:string; BOUTIQUE_DATABASE_URL?:string;
@@ -15,6 +16,7 @@ export default {
   const path=new URL(request.url).pathname;
   if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')||path.startsWith('/api/boutique/')){
    const config={APP_ORIGIN:env.APP_ORIGIN||'',GOOGLE_CLIENT_ID:env.GOOGLE_CLIENT_ID||'',GOOGLE_CLIENT_SECRET:env.GOOGLE_CLIENT_SECRET||'',TAILO_ADMIN_EMAIL:env.TAILO_ADMIN_EMAIL||'',AUTH_ENCRYPTION_KEY:env.AUTH_ENCRYPTION_KEY||''};
+   if(path.startsWith("/api/boutique/training/"))return handleTraining(request,config,env.BOUTIQUE_DATABASE_URL?trainingStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/boutique/orders/"))return handleOrders(request,config,env.BOUTIQUE_DATABASE_URL?orderStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/boutique/customers/"))return handleCustomers(request,config,env.BOUTIQUE_DATABASE_URL?customerStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/admin/access/"))return handleOwnerAdmin(request,config,env.ADMIN_DATABASE_URL);

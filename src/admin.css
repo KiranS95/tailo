@@ -101,3 +101,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .order-cancel-form label{font-size:.88rem;color:#334155;font-weight:600}
 @media(max-width:760px){.order-customer-lookup{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:380px){.order-cancel-form .order-field-row{grid-template-columns:minmax(0,1fr)}}
+
+/* V106 — keep form and search alignment consistent with V105.1. */
+.training-fieldset{border:0;margin:0;padding:0;display:grid;gap:1rem;min-width:0}
+.training-fieldset:disabled input,.training-fieldset:disabled select,.training-fieldset:disabled textarea{background:#f8fafc;color:#475569;opacity:1}
+.training-link-lookup{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start}
+@media(max-width:760px){.training-link-lookup{grid-template-columns:minmax(0,1fr)}}
