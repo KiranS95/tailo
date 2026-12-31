@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {handleOperations} from '../worker/operations-api.ts';
+import {randomToken,tokenHash} from '../worker/auth-crypto.ts';
+import {parseImport} from '../src/import-csv.ts';
+const origin='https://tailo.example',token=randomToken(),config={APP_ORIGIN:origin,GOOGLE_CLIENT_ID:'client',GOOGLE_CLIENT_SECRET:'secret',TAILO_ADMIN_EMAIL:'admin@gmail.com',AUTH_ENCRYPTION_KEY:randomToken()},tenant='00000000-0000-4000-8000-000000000001';
+const req=(path,data,cookie='',requestOrigin=origin)=>new Request(origin+path,data?{method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json',...(cookie?{Cookie:cookie+'='+token}:{})},body:JSON.stringify(data)}:{headers:cookie?{Cookie:cookie+'='+token}:{}});
+test('V111 operations API separates role cookies and requires origin for writes',async()=>{
+ const calls=[],store={manage:async(...a)=>{calls.push(a);return {ok:true}},admin:async(...a)=>{calls.push(a);return {ok:true}},brand:async()=>({display_name:'Boutique',theme:'teal'})};
+ const owner='/api/boutique/operations/'+tenant,admin='/api/admin/operations';
+ assert.equal((await handleOperations(req(owner,{action:'branding'},'__Host-tailo-session'),config,store)).status,401);
+ assert.equal((await handleOperations(req(admin,{action:'masters'},'__Host-tailo-boutique-session'),config,store)).status,401);
+ assert.equal((await handleOperations(req(owner,{action:'branding'},'__Host-tailo-boutique-session','https://evil.example'),config,store)).status,403);
+ assert.equal((await handleOperations(req(owner,{action:'master_save'},'__Host-tailo-boutique-session'),config,store)).status,400);
+ assert.equal((await handleOperations(req(owner,{action:'branding'},'__Host-tailo-boutique-session'),config,store)).status,200);
+ assert.equal(calls.at(-1)[0],await tokenHash(token));assert.equal(calls.at(-1)[1],tenant);
+ assert.equal((await handleOperations(req(admin,{action:'tickets'},'__Host-tailo-session'),config,store)).status,200);
+ const pub=await handleOperations(req('/api/storefront/brand/vani-creations'),null,store);
+ assert.equal(pub.status,200);assert.equal(pub.headers.get('x-robots-tag'),'noindex, nofollow');assert.equal((await pub.json()).display_name,'Boutique');
+ const bad=await handleOperations(req(owner,{action:'branding'},'__Host-tailo-boutique-session'),config,{...store,manage:async()=>{throw Error('db credential secret')}});
+ assert.equal(bad.status,503);assert.ok(!(await bad.text()).includes('credential'));
+});
+test('V111 CSV records support quoted fields, escaped quotes and multiline cells',()=>{
+ const r=parseImport('\uFEFFname,phone,email,address,consent\r\n"Ananya Rao",+919876543210,A@EXAMPLE.COM,"Bengaluru,\n""Main""",yes\r\n','customer');
+ assert.deepEqual(r,[{name:'Ananya Rao',phone:'+919876543210',email:'a@example.com',address:'Bengaluru,\n"Main"',consent:true}]);
+ assert.equal(parseImport('name,phone,email,consent\nMeera,,,no','student')[0].consent,false);
+ assert.throws(()=>parseImport('name,phone\nA,1','customer'),/exact CSV template/);
+ assert.throws(()=>parseImport('name,phone,email,consent\n"Meera,,,yes','student'),/Unclosed/);
+ assert.throws(()=>parseImport('name,phone,email,consent\n'+Array(31).fill('Meera,,,yes').join('\n'),'student'),/1–30/);
+});

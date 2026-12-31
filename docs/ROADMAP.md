@@ -19,6 +19,11 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | V109 | Opt-in storefront and directory; customer Google registration and verified owner linking; privacy-controlled measurement history; stitching and shop requests and tracking. See V109_RELEASE. |
 | V109 follow-on | Languages/translations, configurable masters, branding, advanced service filters, imports, support/help. |
 | V110 | Assignment/assessment submissions, trainer grading and feedback, attendance/score/fee/completion criteria, certificate issue/revoke, private print and minimal QR verification. See V110_RELEASE. |
+| V111 | Boutique storefront branding and QR, explicit subscription customization entitlement, versioned garment service master copies, validated customer/student CSV batch imports and in-app support. See V111_RELEASE for deployment and limitations. |
+| Remaining tailoring operations | Advanced designs/prices, branch calendar/capacity, rescheduling, fulfilment and readiness UX as specified in SRS. |
+| Remaining learning operations | Materials, practical file submissions, quizzes, meetings, template-driven certificates and related reports. |
+| Remaining commerce and finance | Supplier dues, cash close, invoice configuration, stock/return workflows and advanced reports; confirm GST requirements before implementation. |
+| Remaining access and platform | Account recovery/auth decisions, full localization, additional masters/import/support, event notifications, operational security/retention. |
 | Final pilot | Complete remaining confirmed features, comprehensive integration, tenant security, recovery, backups, documentation, user acceptance and pilot launch. |
 
 The release numbers are planning identifiers, not promises about date or effort. Review each module's field and UI decisions before implementing. All 41 FRs remain in scope; cross-cutting security/data rules apply to every increment, and feature order may be adjusted without deleting confirmed requirements. Finish means functional pilot validated by Kiran, documents reconciled, source and migration versions preserved, and recovery/security/financial acceptance recorded.

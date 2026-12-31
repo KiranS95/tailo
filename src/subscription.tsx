@@ -1,8 +1,8 @@
 import {useEffect,useState,type FormEvent,type ReactNode} from 'react';
 type Row=Record<string,any>;
 type Plan={id:string;name:string;duration_days:number;trial_days:number;grace_days:number;price:number;branch_limit:number;features:string[];active:boolean};
-const modules=['customers','stitching','training','shop','finance'];
-const label=(s:string)=>({customers:'Customers',stitching:'Stitching orders',training:'Courses and students',shop:'Products and shop orders',finance:'Finance entries'}[s]||s);
+const modules=['customers','stitching','training','shop','finance','branding'];
+const label=(s:string)=>({customers:'Customers',stitching:'Stitching orders',training:'Courses and students',shop:'Products and shop orders',finance:'Finance entries',branding:'Storefront branding'}[s]||s);
 const rs=(v:any)=>(Number(v||0)/100).toLocaleString('en-IN',{style:'currency',currency:'INR'});
 const dt=(v:string)=>v?new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}):'—';
 const makePlan=():Plan=>({id:crypto.randomUUID(),name:'',duration_days:30,trial_days:0,grace_days:0,price:0,branch_limit:1,features:[...modules],active:true});
