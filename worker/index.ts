@@ -9,6 +9,7 @@ import {handleTraining,trainingStore} from './training-api';
 import {handleLearner,learnerStore,type MediaBucket} from './learner-api';
 import {handleOperations,operationsStore} from './operations-api';
 import {handleCompletion,completionStore} from './completion-api';
+import {handleAdvancedLearning,advancedLearningStore} from './advanced-learning-api';
 import {handleStorefront,storefrontStore} from './storefront-api';
 import {handleSubscription,subscriptionStore} from './subscription-api';
 import {handleFinance,financeStore} from './finance-api';
@@ -28,6 +29,7 @@ export default {
     const db=path==="/api/admin/operations"?env.ADMIN_DATABASE_URL:env.BOUTIQUE_DATABASE_URL;
     return handleOperations(request,config,db?operationsStore(db):null);
    }
+   if(path.startsWith("/api/student/advanced-learning")||path.startsWith("/api/boutique/advanced-learning/"))return handleAdvancedLearning(request,config,env.BOUTIQUE_DATABASE_URL?advancedLearningStore(env.BOUTIQUE_DATABASE_URL):null,env.TRAINING_MEDIA||null);
    if(path.startsWith("/api/certificate/")||path==="/api/student/completion"||path.startsWith("/api/boutique/completion/"))return handleCompletion(request,config,env.BOUTIQUE_DATABASE_URL?completionStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/customer/")||path.startsWith("/api/storefront/")||path.startsWith("/api/boutique/storefront/")||(path==="/api/auth/callback/google"&&getCookie(request,"__Host-tailo-customer-oauth")))return handleStorefront(request,config,env.BOUTIQUE_DATABASE_URL?storefrontStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/student/")||path.startsWith("/api/boutique/learner/"))return handleLearner(request,config,env.BOUTIQUE_DATABASE_URL?learnerStore(env.BOUTIQUE_DATABASE_URL):null,env.TRAINING_MEDIA||null);
