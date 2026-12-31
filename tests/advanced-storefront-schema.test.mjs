@@ -149,7 +149,7 @@ test('V112 storefront design approval and V109 regression',async()=>{
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
@@ -186,6 +186,12 @@ test('V112 storefront design approval and V109 regression',async()=>{
   assert.equal((await manage('setup',{},hash(12))).requests.length,0);
   await manage('request_decide',{id:sr,decision:'accept',holdHours:24});
   assert.equal((await portal('orders')).shop[0].total,10000);
+  const linkedOrder=(await portal('orders')).shop[0].id;
+  await own('pay',{orderId:linkedOrder,amount:10000,method:'cash'});await own('pickup',{orderId:linkedOrder});
+  await q('select tailo.v118_commerce($1,$2,$3,$4::jsonb) result',[hash(4),a,'shop_return',JSON.stringify({id:randomUUID(),orderId:linkedOrder,reason:'Test partial return',method:'cash',reference:'Verified',expectedRefund:5000,lines:[{variantId:v,qty:0.5,saleable:true}]})]);
+  const tracked=(await portal('orders')).shop[0];assert.equal(tracked.total,10000);assert.equal(tracked.refunded,5000);assert.equal(tracked.paid,5000);
+  assert.ok((await portal('orders')).payments.some(x=>x.source==='shop'&&x.amount===-5000));
+
   const tr=randomUUID();
   await portal('request',{id:tr,kind:'stitching',serviceId:service,familyId:self,due,notes:'Test'});
   await manage('request_decide',{id:tr,decision:'accept',price:50000,due});

@@ -24,7 +24,8 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | Remaining tailoring refinements | General draft editing, individual garment cancellation/credit adjustment, photo lifecycle, customer-facing design gallery and any further SRS fulfilment refinements remain. |
 | V113 | Private R2 PDF/image materials, practical evidence uploads, server-graded MCQs and returned attempts, time-windowed external live meeting links, course report/page CSV and certificate template snapshots. See V113_RELEASE for limits and acceptance. |
 | Remaining learning refinements | Video/R2 replacement and retention/reconciliation, richer quizzes and media, course-content localization, additional branding and live print testing. |
-| V114 (planned) – Remaining commerce and finance | Supplier dues, cash close, invoice configuration, stock/return workflows and advanced reports; confirm GST requirements before implementation. |
+| V114 | Supplier master, actual purchase receipt/stock, supplier payments, returns/credits/refunds and branch dues report; partial customer item returns, ledger reconciliation, daily cash-close snapshots, configurable non-tax bill details and numbering format. See V114_RELEASE. |
+| Remaining commerce refinements | Pre-receipt purchase orders, supplier refunds receivable, partial shop payments, exchanges, independent/fiscal series, credit notes, GST rules, full accounting/valuation and additional reports require further scope and acceptance. |
 | V115 (planned) – Remaining access and platform | Account recovery/auth decisions, full localization, additional masters/import/support, event notifications, operational security/retention. |
 | Final pilot | Complete remaining confirmed features, comprehensive integration, tenant security, recovery, backups, documentation, user acceptance and pilot launch. |
 
