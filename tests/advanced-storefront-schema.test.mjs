@@ -149,7 +149,7 @@ test('V112 storefront design approval and V109 regression',async()=>{
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
@@ -169,6 +169,13 @@ test('V112 storefront design approval and V109 regression',async()=>{
   await assert.rejects(manage('registration_decide',{userId,decision:'approve',verified:false,customerId:cust}),/verification_required/);
   assert.equal((await manage('link_search',{userId,search:'Ananya'}))[0].id,cust);
   await manage('registration_decide',{userId,decision:'approve',verified:true,customerId:cust});
+  const inbox=(act,d={},token=hash(100),slug='vani-creations')=>q('select tailo.v119_customer($1,$2,$3,$4::jsonb) result',[token,slug,act,JSON.stringify(d)]);
+  let initial=await inbox('notices');assert.equal(initial.unread,2);assert.ok(initial.items.some(x=>x.event_code==='registration_approved'));assert.equal(initial.items[0].recipient,undefined);
+  await inbox('read_notice',{id:initial.items[0].id});assert.equal((await inbox('notices')).unread,1);
+  await inbox('read_all');assert.equal((await inbox('notices')).unread,0);
+  await assert.rejects(inbox('notices',{},hash(4)),/session_required/);
+  assert.equal((await inbox('notices',{},hash(100),'other-boutique')).items.length,0);
+
   assert.equal((await portal('session')).registration,'approved');
   assert.equal((await portal('profile')).family[0].id,self);
   const tpl=await customerCall('template_save',{preset:'blouse'});
@@ -191,6 +198,18 @@ test('V112 storefront design approval and V109 regression',async()=>{
   await q('select tailo.v118_commerce($1,$2,$3,$4::jsonb) result',[hash(4),a,'shop_return',JSON.stringify({id:randomUUID(),orderId:linkedOrder,reason:'Test partial return',method:'cash',reference:'Verified',expectedRefund:5000,lines:[{variantId:v,qty:0.5,saleable:true}]})]);
   const tracked=(await portal('orders')).shop[0];assert.equal(tracked.total,10000);assert.equal(tracked.refunded,5000);assert.equal(tracked.paid,5000);
   assert.ok((await portal('orders')).payments.some(x=>x.source==='shop'&&x.amount===-5000));
+  const notices=(await inbox('notices')).items;
+  assert.ok(notices.some(n=>n.event_code==='shop_refund'));
+  assert.ok(notices.some(n=>n.event_code==='shop_collected'));
+  assert.ok(notices.some(n=>n.event_code==='request_accepted'));
+  assert.equal(notices.find(n=>n.event_code==='shop_refund').entity_id,undefined);
+  const settingsCall=(act,d={})=>q('select tailo.v119_workspace($1,$2,$3,$4::jsonb) result',[hash(4),a,act,JSON.stringify(d)]);
+  const ns=await settingsCall('notice_settings');
+  const disabled=await settingsCall('notice_save',{...ns,customer:false});
+  await q('select tailo.v118_commerce($1,$2,$3,$4::jsonb) result',[hash(4),a,'shop_return',JSON.stringify({id:randomUUID(),orderId:linkedOrder,reason:'Test opt-out',method:'cash',reference:'Verified',expectedRefund:2500,lines:[{variantId:v,qty:0.25,saleable:true}]})]);
+  assert.equal((await inbox('notices')).items.length,notices.length);
+  await settingsCall('notice_save',{...disabled,customer:true});
+
 
   const tr=randomUUID();
   await portal('request',{id:tr,kind:'stitching',serviceId:service,familyId:self,due,notes:'Test'});
@@ -203,6 +222,14 @@ test('V112 storefront design approval and V109 regression',async()=>{
   assert.equal((await portal('orders',{},hash(101))).stitching.length,0);
   assert.equal((await portal('orders',{},hash(101))).shop.length,0);
   assert.deepEqual((await portal('orders',{},hash(101))).payments,[]);
+  await assert.rejects(inbox('read_notice',{id:notices.find(n=>n.event_code==='shop_refund').id},hash(101)),/notice_access_required/);
+  assert.ok((await inbox('notices',{},hash(101))).items.every(n=>n.entity_type==='registration'));
+  assert.equal(await q("select tailo.v113_begin('customer-sub','customer@gmail.com','Ananya Rao',$1) result",[hash(102)]),true);
+  assert.equal((await inbox('sessions')).otherSessions,1);
+  assert.equal((await inbox('revoke_others')).revoked,1);
+  await assert.rejects(inbox('notices',{},hash(102)),/session_required/);
+  assert.equal((await inbox('sessions')).otherSessions,0);
+
   await assert.rejects(portal('withdraw',{id:tr},hash(101)),/request_not_pending/);
   await manage('settings_save',{...settings,listed:false,published:false});
   assert.deepEqual(await pub(),[]);assert.equal(await pub('vani-creations'),null);
@@ -225,6 +252,9 @@ test('V112 storefront design approval and V109 regression',async()=>{
   assert.equal(detail.order.total,60000);assert.equal(detail.items[0].design_snapshot.options[0].option,'Boat');
   assert.ok((await portal('orders')).stitching.some(o=>o.total===60000));
   await manage('registration_decide',{userId,decision:'revoke'});
+  assert.ok((await inbox('notices')).items.every(n=>n.entity_type==='registration'));
+  await assert.rejects(inbox('read_notice',{id:notices.find(n=>n.event_code==='shop_refund').id}),/notice_access_required/);
+
   await assert.rejects(portal('orders'),/customer_approval_required/);
   await assert.rejects(db.query('select * from tailo.customer_registrations'),/permission denied/);
  }finally{await db.close()}

@@ -12,6 +12,7 @@ import {handleCompletion,completionStore} from './completion-api';
 import {handleAdvancedLearning,advancedLearningStore} from './advanced-learning-api';
 import {handleStorefront,storefrontStore} from './storefront-api';
 import {handleSubscription,subscriptionStore} from './subscription-api';
+import {handlePlatform,platformStore} from './platform-api';
 import {handleCommerce,commerceStore} from './commerce-api';
 import {handleFinance,financeStore} from './finance-api';
 import {handleShop,shopStore} from './shop-api';
@@ -26,6 +27,10 @@ export default {
   const path=new URL(request.url).pathname;
   if(path.startsWith('/api/auth/')||path.startsWith('/api/admin/')||path.startsWith('/api/boutique/')||path.startsWith('/api/student/')||path.startsWith('/api/customer/')||path.startsWith('/api/storefront/')||path.startsWith('/api/certificate/')){
    const config={APP_ORIGIN:env.APP_ORIGIN||'',GOOGLE_CLIENT_ID:env.GOOGLE_CLIENT_ID||'',GOOGLE_CLIENT_SECRET:env.GOOGLE_CLIENT_SECRET||'',TAILO_ADMIN_EMAIL:env.TAILO_ADMIN_EMAIL||'',AUTH_ENCRYPTION_KEY:env.AUTH_ENCRYPTION_KEY||''};
+   if(/^\/api\/(admin|boutique|student|customer)\/platform(?:\/|$)/.test(path)){
+    const db=path.startsWith('/api/admin/')?env.ADMIN_DATABASE_URL:env.BOUTIQUE_DATABASE_URL;
+    return handlePlatform(request,config,db?platformStore(db):null);
+   }
    if(path==="/api/admin/operations"||path.startsWith("/api/boutique/operations/")||path.startsWith("/api/storefront/brand/")){
     const db=path==="/api/admin/operations"?env.ADMIN_DATABASE_URL:env.BOUTIQUE_DATABASE_URL;
     return handleOperations(request,config,db?operationsStore(db):null);

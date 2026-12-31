@@ -50,7 +50,7 @@ test('V113 advanced learning and V110 completion regression',async()=>{
 
   await db.exec(await read('db/migrations/006_courses_students.sql'));
   await db.exec(await read('db/migrations/007_student_portal_media.sql'));
-  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const {randomUUID}=await import('node:crypto');
   const call=(t,tenant,action,data={})=>q('select tailo.v106_training($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
@@ -200,6 +200,11 @@ test('V113 advanced learning and V110 completion regression',async()=>{
   assert.equal((await verify(cert.id)).status,'revoked');
   const again=await review('issue',{expectedRevision:3});assert.notEqual(again.id,cert.id);
   assert.equal((await cs('summary')).certificates.length,2);
+  const ncall=(act,d={},token=hash(20))=>q('select tailo.v119_student($1,$2,$3::jsonb) result',[token,act,JSON.stringify(d)]);
+  const nin=await ncall('notices');
+  for(const code of ['enrolled','fee_payment','assessment_graded','assessment_returned','certificate_issued','certificate_revoked'])assert.ok(nin.items.some(x=>x.event_code===code),code);
+  await ncall('read_all');assert.equal((await ncall('notices')).unread,0);
+
   assert.equal((await cs('summary')).certificates.find(x=>x.id===again.id).template_snapshot.heading,'New template');
   await assert.rejects(db.query('select * from tailo.training_certificates'),/permission denied/);
   await assert.rejects(db.query('select * from tailo.learning_submissions'),/permission denied/);
@@ -208,6 +213,9 @@ test('V113 advanced learning and V110 completion regression',async()=>{
   await manage('invite',{studentId:sid2,email:'student2@gmail.com'});
   assert.equal(await q("select tailo.v107_begin('student2-sub','student2@gmail.com','Other student',$1) result",[hash(21)]),true);
   await assert.rejects(cs('summary',{},hash(21)),/enrollment_access_required/);
+  await assert.rejects(ncall('read_notice',{id:nin.items[0].id},hash(21)),/notice_access_required/);
+  assert.equal((await ncall('notices',{},hash(21))).items.length,0);
+
   await assert.rejects(ls('file_download',{fileId:practical.fileId},hash(21)),/enrollment_access_required/);
   await assert.rejects(cs('submit',{lessonId:assignment,submissionId:randomUUID(),response:'Unauthorized'},hash(21)),/enrollment_access_required/);
   const classroom=randomUUID(),classLesson=randomUUID(),batch=randomUUID(),classEid=randomUUID(),sessionId=randomUUID();
@@ -286,7 +294,7 @@ test('V113 advanced learning and V110 completion regression',async()=>{
   await assert.rejects(q('select tailo.v117_template($1,$2)',[a,vid]),/permission denied/);
   await own('enrollment_status',{enrollmentId:eid,state:'suspended',reason:'Test'});
   await assert.rejects(learner('media',{enrollmentId:eid,lessonId:lid,kind:'full'}),/lesson_access_required/);
-  await manage('revoke',{studentId:sid});await assert.rejects(learner('course',{enrollmentId:eid}),/enrollment_access_required/);
+  await manage('revoke',{studentId:sid});assert.equal((await ncall('notices')).items.length,0);await assert.rejects(learner('course',{enrollmentId:eid}),/enrollment_access_required/);
   await assert.rejects(db.query('select * from tailo.learning_media'),/permission denied/);
  }finally{await db.close()}
 });

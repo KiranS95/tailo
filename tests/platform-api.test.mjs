@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {handlePlatform} from '../worker/platform-api.ts';
+import {randomToken,tokenHash} from '../worker/auth-crypto.ts';
+const origin='https://tailo.example',token=randomToken(),config={APP_ORIGIN:origin,GOOGLE_CLIENT_ID:'client',GOOGLE_CLIENT_SECRET:'test',TAILO_ADMIN_EMAIL:'admin@gmail.com',AUTH_ENCRYPTION_KEY:randomToken()};
+const tenant='00000000-0000-4000-8000-000000000001';
+const req=(path,data,{cookie='__Host-tailo-boutique-session',requestOrigin=origin,method='POST'}={})=>new Request(origin+path,{method,headers:{'Content-Type':'application/json',Origin:requestOrigin,...(cookie?{Cookie:cookie+'='+token}:{})},...(method==='POST'?{body:JSON.stringify(data)}:{})});
+test('V115 platform routes isolate portal cookies and actions, require same-origin POST and sanitize errors',async()=>{
+ let args;const store=async(...a)=>{args=a;return {ok:true}};
+ const p='/api/boutique/platform/'+tenant;
+ for(const cookie of ['', '__Host-tailo-session','__Host-tailo-customer-session'])assert.equal((await handlePlatform(req(p,{action:'sessions'},{cookie}),config,store)).status,401);
+ assert.equal((await handlePlatform(req(p,{action:'sessions'},{requestOrigin:'https://evil.example'}),config,store)).status,403);
+ assert.equal((await handlePlatform(req(p,null,{method:'GET'}),config,store)).status,405);
+ assert.equal((await handlePlatform(req('/api/boutique/platform/not-uuid',{action:'sessions'}),config,store)).status,404);
+ assert.equal((await handlePlatform(req(p,{action:'notices'}),config,store)).status,400);
+ assert.equal((await handlePlatform(req(p,{action:'audit'}),config,store)).status,200);
+ assert.deepEqual(args.slice(0,4),['boutique',await tokenHash(token),tenant,'audit']);
+ assert.equal((await handlePlatform(req('/api/student/platform',{action:'audit'},{cookie:'__Host-tailo-learner-session'}),config,store)).status,400);
+ assert.equal((await handlePlatform(req('/api/customer/platform/vani-creations',{action:'notices'},{cookie:'__Host-tailo-customer-session'}),config,store)).status,200);
+ assert.deepEqual(args.slice(0,4),['customer',await tokenHash(token),'vani-creations','notices']);
+ const r=await handlePlatform(req(p,{action:'sessions'}),config,async()=>{throw Error('private detail')});assert.equal(r.status,503);assert.ok(!(await r.text()).includes('private detail'));
+});
