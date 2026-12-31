@@ -16,3 +16,11 @@ test('V105 order API uses authenticated same-origin POST and hides unexpected da
  assert.equal(args[0],await tokenHash(token));assert.equal(args[1],tenant);
  const r=await handleOrders(req({action:'list'}),config,async()=>{throw Error('private detail')});assert.equal(r.status,503);assert.ok(!(await r.text()).includes('private detail'));
 });
+test('V112 design, calendar and item actions use the restricted order API',async()=>{
+ const actions=['design_get','design_save','design_image','design_image_save','calendar_data','calendar_save','calendar_block','calendar_unblock','board','availability','tailors','expire_holds','assign_tailor','hold_item','reschedule','revise_quote','reopen'];
+ let called;const store=async(hash,tid,action,data)=>{called={hash,tid,action,data};return {ok:true}};
+ for(const action of actions){const r=await handleOrders(req({action}),config,store);assert.equal(r.status,200,action);assert.equal(called.action,action);assert.equal(called.tid,tenant);assert.equal(called.hash,await tokenHash(token))}
+ for(const action of ['design_image','calendar_save','revise_quote'])assert.equal((await handleOrders(req({action},{session:false}),config,store)).status,401);
+ const closed=await handleOrders(req({action:'reschedule'}),config,async()=>{throw Object.assign(Error('calendar_closed sensitive database context'),{code:'22023'})});
+ assert.equal(closed.status,400);assert.deepEqual(await closed.json(),{error:'This date is blocked or a non-working day.'});
+});

@@ -18,7 +18,7 @@ export function usePublicBrand(slug:string){
 export function BrandHeader({brand,children}:{brand:Brand|null;children:React.ReactNode}){
  return <div className={'store-heading brand-theme-'+(brand?.theme||'teal')}>{brand?.cover&&<img className="boutique-cover" src={jpeg(brand.cover)} alt="Boutique cover"/>}{brand?.logo&&<img className="boutique-logo" src={jpeg(brand.logo)} alt="Boutique logo"/>}{children}</div>;
 }
-async function compressImage(file:File,asset:'logo'|'cover'){
+export async function compressImage(file:File,asset:'logo'|'cover'){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8000000)throw Error('Choose a JPEG, PNG or WebP image under 8 MB.');
  const bitmap=await createImageBitmap(file);
  try{
