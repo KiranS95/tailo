@@ -149,7 +149,7 @@ test('V118 public design gallery, V117 amendments and storefront regression',asy
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
@@ -355,6 +355,18 @@ test('V118 public design gallery, V117 amendments and storefront regression',asy
   assert.equal(await gallery(),null);
   await stitch('service_save',{id:ds,name:'Design blouse',category:'blouse',templateId:null,priceMode:'design',price:51000,points:1,active:true});
   assert.equal(await gallery(),null);
+  // V119: protect every previously saved reference; only long-unused photo can be deleted.
+  assert.deepEqual(await stitch('unused_design_photos'),[]);
+  await assert.rejects(stitch('unused_design_photo_delete',{imageId:privateImage,confirmed:true}),/photo_in_use_or_recent/);
+  await db.exec('reset role');await db.query("update tailo.stitching_design_images set created_at=clock_timestamp()-interval '25 hours' where boutique_id=$1",[a]);await db.exec('set role tailo_boutique_runtime');
+  const unused=await stitch('unused_design_photos');assert.equal(unused.length,1);assert.equal(unused[0].id,privateImage);assert.equal(unused[0].jpeg,undefined);
+  await assert.rejects(stitch('unused_design_photo_delete',{imageId,confirmed:true}),/photo_in_use_or_recent/);
+  await assert.rejects(stitch('unused_design_photo_delete',{imageId:privateImage,confirmed:false}),/confirmation_required/);
+  await assert.rejects(q('select tailo.v105_orders($1,$2,$3,$4::jsonb) result',[hash(10),a,'unused_design_photos','{}']),/owner_required/);
+  await assert.rejects(q('select tailo.v105_orders($1,$2,$3,$4::jsonb) result',[hash(6),b,'unused_design_photo_delete',JSON.stringify({imageId:privateImage,confirmed:true})]),/photo_in_use_or_recent/);
+  await stitch('unused_design_photo_delete',{imageId:privateImage,confirmed:true});assert.deepEqual(await stitch('unused_design_photos'),[]);
+  assert.equal((await stitch('design_image',{imageId})).image,jpeg);
+  await assert.rejects(stitch('design_image',{imageId:privateImage}),/image_access_required/);
   await manage('registration_decide',{userId,decision:'revoke'});
   assert.ok((await inbox('notices')).items.every(n=>n.entity_type==='registration'));
   await assert.rejects(inbox('read_notice',{id:notices.find(n=>n.event_code==='shop_refund').id}),/notice_access_required/);

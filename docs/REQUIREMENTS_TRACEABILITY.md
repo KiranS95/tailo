@@ -44,3 +44,5 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 039 | Portal UX | Role-specific portals and shared brand, V116 load split | Mobile and keyboard/a11y, full localization, UI consistency acceptance |
 | 040 | Delivery | Incremental migrations/release docs/automated tests | Integrated QA, acceptance evidence, rollback/recovery and go/no-go |
 | 041 | Branding and About | V101/V102 editable published bilingual About, common brand | Live logo and About acceptance on all screen sizes |
+
+V119 refinement: design-photo cleanup protects saved versions and order/amendment snapshots; draft videos can be replaced or retired with exact-key cleanup, while published and archived course videos stay immutable. Complete retention policy, scheduled reconciliation and live R2 acceptance remain outstanding.

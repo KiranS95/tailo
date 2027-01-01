@@ -41,3 +41,14 @@ test('V118 gallery publication uses the authenticated order API',async()=>{
  assert.equal((await handleOrders(req(payload),config,store)).status,200);
  assert.equal(args[2],'design_publish');assert.deepEqual(args[3],payload);
 });
+test('V119 unused-photo cleanup uses authenticated order actions and sanitized refusal',async()=>{
+ let args;const store=async(...v)=>{args=v;return []};
+ for(const action of ['unused_design_photos','unused_design_photo_delete']){
+  const payload={action,imageId:tenant,confirmed:true};
+  assert.equal((await handleOrders(req(payload,{session:false}),config,store)).status,401);
+  assert.equal((await handleOrders(req(payload,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+  assert.equal((await handleOrders(req(payload),config,store)).status,200);assert.equal(args[2],action);
+ }
+ const r=await handleOrders(req({action:'unused_design_photo_delete'}),config,async()=>{throw Object.assign(Error('photo_in_use_or_recent private details'),{code:'22023'})});
+ assert.equal(r.status,400);assert.deepEqual(await r.json(),{error:'Photo is referenced, too recent, or no longer available.'});
+});

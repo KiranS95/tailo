@@ -25,6 +25,20 @@ export function DesignPhoto({tenant,id,alt}:{tenant:string;id:string;alt:string}
  useEffect(()=>{let active=true;setImage('');setFailed(false);orderCall<{image:string}>(tenant,'design_image',{imageId:id}).then(v=>{if(active)setImage(v.image)}).catch(()=>{if(active)setFailed(true)});return()=>{active=false}},[tenant,id]);
  return image?<img className="design-photo" src={'data:image/jpeg;base64,'+image} alt={alt}/>:failed?<small>Image unavailable</small>:<small>Loading image…</small>
 }
+export function UnusedDesignPhotos({tenant}:{tenant:string}){
+ type Photo={id:string;created_at:string;encoded_bytes:number};
+ const [rows,setRows]=useState<Photo[]|null>(null),[busy,setBusy]=useState(false),[err,setErr]=useState(''),[ok,setOk]=useState(''),[view,setView]=useState('');
+ useEffect(()=>{setRows(null);setView('');setErr('');setOk('')},[tenant]);
+ async function run(id?:string){
+  if(id&&!confirm('Permanently delete this unused reference photo?'))return;
+  setBusy(true);setErr('');setOk('');
+  try{
+   if(id){await orderCall(tenant,'unused_design_photo_delete',{imageId:id,confirmed:true});setView('');setOk('Unused photo removed.')}
+   setRows(await orderCall<Photo[]>(tenant,'unused_design_photos'))
+  }catch(e){setErr(errorText(e))}finally{setBusy(false)}
+ }
+ return <section className="panel"><div className="panel-title"><h2>Unused design photos</h2><button className="secondary" disabled={busy} onClick={()=>void run()}>Find unused photos</button></div><Notice error={err} success={ok}/><p className="muted">Only photos uploaded at least 24 hours ago and never referenced in saved design versions or order history can be removed. Save any unsaved design edits first.</p>{rows&&(!rows.length?<p>No eligible unused photos.</p>:<div className="table-wrap"><table><thead><tr><th>Uploaded</th><th>Photo</th><th>Action</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{new Date(r.created_at).toLocaleString('en-IN')}</td><td><button className="secondary small" disabled={busy} onClick={()=>setView(view===r.id?'':r.id)}>{view===r.id?'Hide photo':'View photo'}</button>{view===r.id&&<DesignPhoto tenant={tenant} id={r.id} alt="Unused design reference"/>}</td><td><button className="secondary small" disabled={busy} onClick={()=>void run(r.id)}>Remove</button></td></tr>)}</tbody></table></div>)}</section>
+}
 const blankOption=():DesignOption=>({id:crypto.randomUUID(),name:'Plain',price:0,imageId:null});
 const blankPart=():DesignPart=>({id:crypto.randomUUID(),name:'',required:true,options:[blankOption()]});
 export function DesignEditor({tenant,services,onSaved}:{tenant:string;services:Service[];onSaved:()=>Promise<void>}){

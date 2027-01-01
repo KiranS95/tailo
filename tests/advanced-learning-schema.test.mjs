@@ -50,7 +50,7 @@ test('V113 advanced learning and V110 completion regression',async()=>{
 
   await db.exec(await read('db/migrations/006_courses_students.sql'));
   await db.exec(await read('db/migrations/007_student_portal_media.sql'));
-  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const {randomUUID}=await import('node:crypto');
   const call=(t,tenant,action,data={})=>q('select tailo.v106_training($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
@@ -102,6 +102,49 @@ test('V113 advanced learning and V110 completion regression',async()=>{
   await own('lesson_save',{versionId:extraVid,lessonId:extraLid,moduleName:'Video',title:'Test',position:1,kind:'video',content:'',previewOverride:null});
   await assert.rejects(manage('media_reserve',{lessonId:extraLid,kind:'full',mediaId:randomUUID(),bytes:1,durationMs:1000}),/quota_exceeded/);
   await db.exec('reset role');await db.query('delete from tailo.learning_storage_quota where boutique_id=$1',[a]);await db.exec('set role tailo_boutique_runtime');
+  // V119 staged replacement preserves old ready slots and reserves quota until exact cleanup.
+  const full={lessonId:extraLid,kind:'full',mediaId:randomUUID(),expectedMediaId:null,bytes:1000,durationMs:30000};
+  const ml=()=>manage('media_list',{versionId:extraVid});
+  const stage=d=>manage('video_stage',d),activate=id=>manage('video_activate',{mediaId:id});
+  const remove=(id,confirmed=true)=>manage('video_remove',{mediaId:id,confirmed});
+  const prep=id=>manage('video_cleanup_prepare',{mediaId:id});
+  const complete=id=>manage('video_cleanup_complete',{mediaId:id});
+  await stage(full);assert.equal((await ml()).used,3100);assert.equal((await ml()).media.length,0);
+  assert.equal((await ml()).jobs[0].state,'staged');assert.equal((await ml()).jobs[0].cleanup_allowed,false);
+  await assert.rejects(stage({...full,mediaId:randomUUID()}),/upload_pending/);
+  await assert.rejects(prep(full.mediaId),/upload_pending/);
+  await assert.rejects(own('lesson_delete',{versionId:extraVid,lessonId:extraLid}),/upload_pending/);
+  await assert.rejects(own('course_publish',{versionId:extraVid}),/video_not_configured/);
+  await activate(full.mediaId);assert.equal((await ml()).media[0].id,full.mediaId);assert.deepEqual((await activate(full.mediaId)).cleanupIds,[]);
+  await assert.rejects(prep(full.mediaId),/media_access_required/);
+  const probe=await manage('video_probe',{mediaId:full.mediaId});assert.equal(probe.key,'training/'+a+'/'+extraLid+'/'+full.mediaId+'.mp4');
+  await assert.rejects(q('select tailo.v107_manage($1,$2,$3,$4::jsonb) result',[hash(6),b,'video_probe',JSON.stringify({mediaId:full.mediaId})]),/media_access_required/);
+  await assert.rejects(q('select tailo.v107_manage($1,$2,$3,$4::jsonb) result',[hash(10),a,'video_probe',JSON.stringify({mediaId:full.mediaId})]),/owner_required/);
+  await own('course_save',{versionId:extraVid,title:'Quota test',description:'',mode:'recorded',feeMode:'once',fee:50000,installments:1,accessMode:'days',accessDays:90,paymentGate:'full',previewSeconds:5,completionPercent:90});
+  const pv={...full,kind:'preview',mediaId:randomUUID(),bytes:200,durationMs:5000};await stage(pv);await activate(pv.mediaId);
+  const replacement={...full,mediaId:randomUUID(),expectedMediaId:full.mediaId,bytes:1200};
+  await assert.rejects(stage({...replacement,expectedMediaId:null}),/media_changed/);
+  await db.exec('reset role');await db.query('insert into tailo.learning_storage_quota values($1,3300)',[a]);await db.exec('set role tailo_boutique_runtime');
+  await assert.rejects(stage(replacement),/quota_exceeded/);
+  await db.exec('reset role');await db.query('delete from tailo.learning_storage_quota where boutique_id=$1',[a]);await db.exec('set role tailo_boutique_runtime');
+  await stage(replacement);assert.equal((await ml()).media.length,2);assert.equal((await ml()).used,4500);
+  await assert.rejects(own('course_publish',{versionId:extraVid}),/video_not_configured/);
+  await manage('video_abort',{mediaId:replacement.mediaId});await complete(replacement.mediaId);assert.equal((await ml()).used,3300);assert.equal((await ml()).media.length,2);
+  const next={...replacement,mediaId:randomUUID()};await stage(next);
+  const result=await activate(next.mediaId);assert.deepEqual(new Set(result.cleanupIds),new Set([full.mediaId,pv.mediaId]));
+  assert.equal((await ml()).media.length,1);assert.equal((await ml()).media[0].id,next.mediaId);assert.equal((await ml()).used,4500);
+  for(const id of result.cleanupIds){await prep(id);await complete(id);await prep(id);await complete(id)}
+  assert.equal((await ml()).used,3300);await assert.rejects(remove(next.mediaId,false),/confirmation_required/);
+  assert.deepEqual((await remove(next.mediaId)).cleanupIds,[next.mediaId]);await prep(next.mediaId);await complete(next.mediaId);assert.equal((await ml()).used,2100);
+  const legacy={...full,mediaId:randomUUID()};await manage('media_reserve',legacy);
+  await assert.rejects(prep(legacy.mediaId),/upload_pending/);
+  await db.exec('reset role');await db.query("update tailo.learning_media set created_at=clock_timestamp()-interval '16 minutes' where id=$1",[legacy.mediaId]);await db.exec('set role tailo_boutique_runtime');
+  await prep(legacy.mediaId);await complete(legacy.mediaId);assert.equal((await ml()).used,2100);
+  const finalFull={...full,mediaId:randomUUID()},finalPreview={...pv,mediaId:randomUUID()};
+  await stage(finalFull);await activate(finalFull.mediaId);await stage(finalPreview);await activate(finalPreview.mediaId);await own('course_publish',{versionId:extraVid});
+  await assert.rejects(remove(finalFull.mediaId),/draft_required/);await assert.rejects(stage({...finalFull,mediaId:randomUUID(),expectedMediaId:finalFull.mediaId}),/draft_required/);
+  await assert.rejects(prep(finalFull.mediaId),/media_access_required/);assert.equal((await manage('video_probe',{mediaId:finalFull.mediaId})).id,finalFull.mediaId);
+  await assert.rejects(db.query('select * from tailo.learning_video_jobs'),/permission denied/);
   const temporary={...material,fileId:randomUUID()};
   await lm('material_reserve',temporary);await lm('material_abort',temporary);await lm('material_deleted',temporary);
   assert.equal((await lm('course_assets',{versionId:vid})).files.length,1);
