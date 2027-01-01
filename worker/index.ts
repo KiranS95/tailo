@@ -1,3 +1,4 @@
+import {handleReports,reportStore} from './reports-api';
 import {neon} from '@neondatabase/serverless';
 import {handleApi,type AboutContent} from './api';
 import {handleAdmin,type AuthConfig} from './admin-api';
@@ -41,6 +42,7 @@ export default {
    if(path.startsWith("/api/student/")||path.startsWith("/api/boutique/learner/"))return handleLearner(request,config,env.BOUTIQUE_DATABASE_URL?learnerStore(env.BOUTIQUE_DATABASE_URL):null,env.TRAINING_MEDIA||null);
    if(path==="/api/admin/subscriptions")return handleSubscription(request,config,env.ADMIN_DATABASE_URL?subscriptionStore(env.ADMIN_DATABASE_URL,true):null,true);
    if(path.startsWith("/api/boutique/subscription/"))return handleSubscription(request,config,env.BOUTIQUE_DATABASE_URL?subscriptionStore(env.BOUTIQUE_DATABASE_URL,false):null,false);
+   if(path.startsWith("/api/boutique/reports/"))return handleReports(request,config,env.BOUTIQUE_DATABASE_URL?reportStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/boutique/commerce/"))return handleCommerce(request,config,env.BOUTIQUE_DATABASE_URL?commerceStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/boutique/finance/"))return handleFinance(request,config,env.BOUTIQUE_DATABASE_URL?financeStore(env.BOUTIQUE_DATABASE_URL):null);
    if(path.startsWith("/api/boutique/shop/"))return handleShop(request,config,env.BOUTIQUE_DATABASE_URL?shopStore(env.BOUTIQUE_DATABASE_URL):null);

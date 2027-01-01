@@ -50,7 +50,7 @@ test('V113 advanced learning and V110 completion regression',async()=>{
 
   await db.exec(await read('db/migrations/006_courses_students.sql'));
   await db.exec(await read('db/migrations/007_student_portal_media.sql'));
-  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const {randomUUID}=await import('node:crypto');
   const call=(t,tenant,action,data={})=>q('select tailo.v106_training($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
