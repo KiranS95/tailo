@@ -19,3 +19,20 @@ test('V109 storefront API verifies access context and establishes bound OAuth st
  const u=new URL((await start.json()).authorizationUrl);assert.equal(u.origin,'https://accounts.google.com');assert.equal(u.searchParams.get('redirect_uri'),origin+'/api/auth/callback/google');assert.equal(u.searchParams.get('code_challenge_method'),'S256');assert.equal(calls.at(-1)[4],'vani-creations');assert.ok(start.headers.get('set-cookie').includes('__Host-tailo-customer-oauth='));
  const failed=await handleStorefront(req('/api/auth/callback/google?state='+randomToken()+'&code=x'),config,store);assert.equal(failed.status,303);assert.equal(failed.headers.get('Location'),'/stores?signin=failed');
 });
+test('V118 gallery exposes only the authorised public service/version/option and never caches photos',async()=>{
+ const calls=[],service=tenant,option='00000000-0000-4000-8000-000000000002';
+ const jpeg=Buffer.from([255,216,255,224,0,8,74,70,73,70,255,217]).toString('base64');
+ const store={gallery:async(slug,sid,version,oid)=>{calls.push([slug,sid,version,oid]);if(slug!=='vani-creations'||sid!==service)return null;if(version===null)return {serviceId:sid,version:2,parts:[]};return version===2&&oid===option?{image:jpeg}:null}};
+ const path='/api/storefront/design/vani-creations/'+service;
+ const view=await handleStorefront(req(path),null,store);
+ assert.equal(view.status,200);assert.equal(view.headers.get('Cache-Control'),'no-store, private');assert.deepEqual(await view.json(),{serviceId:service,version:2,parts:[]});
+ assert.deepEqual(calls.at(-1),['vani-creations',service,null,null]);
+ const img=await handleStorefront(req(path+'/2/'+option),null,store);
+ assert.equal(img.status,200);assert.equal(img.headers.get('Content-Type'),'image/jpeg');assert.equal(img.headers.get('Cache-Control'),'no-store');assert.equal(img.headers.get('X-Content-Type-Options'),'nosniff');assert.deepEqual(Buffer.from(await img.arrayBuffer()),Buffer.from(jpeg,'base64'));
+ assert.equal((await handleStorefront(req(path+'/1/'+option),null,store)).status,404);
+ assert.equal((await handleStorefront(req(path.replace('vani-creations','other-boutique')+'/2/'+option),null,store)).status,404);
+ const count=calls.length;
+ assert.equal((await handleStorefront(req(path+'/99999999999/'+option),null,store)).status,404);
+ assert.equal((await handleStorefront(req(path+'/2/not-a-uuid'),null,store)).status,404);
+ assert.equal(calls.length,count);
+});

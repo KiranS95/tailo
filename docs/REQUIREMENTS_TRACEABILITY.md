@@ -16,7 +16,7 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 011 | Workflow | V105 transitions, V112 hold/cancel/reopen, V117 pending line removal | Verify confirmed item-level cancellation and delivery completion with financial reconciliation |
 | 012 | Capacity | V105 count, V112 category/points calendar/overrides | Concurrent live booking, scheduled reservation cleanup |
 | 013 | Readiness/confirmation | V105 readiness, V112 expiry | Verify configured combinations and automatic/manual confirmation |
-| 014 | Design pricing | V112 structured versioned designs, private thumbnails and review; V117 draft replacement with current design pricing | Customer-facing gallery/option selection and photo lifecycle |
+| 014 | Design pricing | V112 structured versioned designs, private thumbnails and review; V117 draft replacement with current design pricing; V118 opt-in customer gallery and exact selection approval | Unused photo cleanup and full gallery UAT |
 | 015 | Payments | V105/V106/V107/V108/V114 verified manual ledgers/returns | No gateway; verify reversal, payment policies and partial-sale scope |
 | 016 | Courses | V106/V106.1 private R2 playback, V110/V113 materials/assessment, watermark V106.2 | Content translations, media replacement and storage reconciliation |
 | 017 | Modes | V106 batches/attendance, V113 time-window meeting | Live real-world class and attendance UAT |
@@ -32,7 +32,7 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 027 | Reporting | V108 cash flow, V113 course, V114 supplier/cash, V115 audit, V116 operational | Additional configured filters/report layouts, full Excel/PDF export, representative-data load tests |
 | 028 | Subscriptions | V108.1 plan/limits/payment and dated periods | More granular agreed metering, validate renewal/grace |
 | 029 | Expiry | V108.1 restricted new work with existing commitments | Live grace/expiry/renewal matrix |
-| 030 | Branding | V109/V111 opt-in services/theme/QR | Public gallery and richer branding as agreed; mandatory KiMis unchanged |
+| 030 | Branding | V109/V111 opt-in services/theme/QR; V118 opt-in design gallery | Richer branding as agreed; mandatory KiMis unchanged |
 | 031 | Branches | V103/V105/V107 branch assignment/capacity/stock/transfer | Confirm branch-level service pricing scope and branch operations UAT |
 | 032 | Directory | V109 approved opted-in boutiques | Additional service/location filters if confirmed |
 | 033 | Security/operations | V102–V116 auth, CSRF, privileges, audit and branch scope | Backup/restore of DB and R2, verified security review, retention and incident process |

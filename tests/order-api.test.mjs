@@ -33,3 +33,11 @@ test('V117 draft amendments require same-origin boutique authentication and map 
  const r=await handleOrders(req(data),config,async()=>{throw Object.assign(Error('draft_changed private database context'),{code:'22023'})});
  assert.equal(r.status,400);assert.deepEqual(await r.json(),{error:'Order changed. Reopen the order before editing.'});
 });
+test('V118 gallery publication uses the authenticated order API',async()=>{
+ let args;const store=async(...v)=>{args=v;return {publishedVersion:2}};
+ const payload={action:'design_publish',serviceId:tenant,version:2,published:true,publicConsent:true};
+ assert.equal((await handleOrders(req(payload,{session:false}),config,store)).status,401);
+ assert.equal((await handleOrders(req(payload,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+ assert.equal((await handleOrders(req(payload),config,store)).status,200);
+ assert.equal(args[2],'design_publish');assert.deepEqual(args[3],payload);
+});
