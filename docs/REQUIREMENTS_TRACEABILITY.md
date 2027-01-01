@@ -12,11 +12,11 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 007 | Family | V104 family members and V109 authorized profile | Customer-facing family management/guardian scope to confirm |
 | 008 | Measurements | V104 versioned measurement history and order snapshots | Mobile, audit and historical UAT |
 | 009 | Measurement masters | V104 presets and versioned tenant templates, V111 garment templates | Universal reusable/versioned localized measurement master management |
-| 010 | Garment orders | V105 multi-item, V112 assignment/reschedule | Partial: draft editing and individual garment cancellation / financial credit logic |
-| 011 | Workflow | V105 transitions, V112 hold/cancel/reopen | Verify item-level cancellation and delivery completion with financial reconciliation |
+| 010 | Garment orders | V105 multi-item, V112 assignment/reschedule, V117 pending draft editing | Confirmed individual garment cancellation / financial credit logic |
+| 011 | Workflow | V105 transitions, V112 hold/cancel/reopen, V117 pending line removal | Verify confirmed item-level cancellation and delivery completion with financial reconciliation |
 | 012 | Capacity | V105 count, V112 category/points calendar/overrides | Concurrent live booking, scheduled reservation cleanup |
 | 013 | Readiness/confirmation | V105 readiness, V112 expiry | Verify configured combinations and automatic/manual confirmation |
-| 014 | Design pricing | V112 structured versioned designs, private thumbnails and review | Customer-facing gallery/option selection and photo lifecycle |
+| 014 | Design pricing | V112 structured versioned designs, private thumbnails and review; V117 draft replacement with current design pricing | Customer-facing gallery/option selection and photo lifecycle |
 | 015 | Payments | V105/V106/V107/V108/V114 verified manual ledgers/returns | No gateway; verify reversal, payment policies and partial-sale scope |
 | 016 | Courses | V106/V106.1 private R2 playback, V110/V113 materials/assessment, watermark V106.2 | Content translations, media replacement and storage reconciliation |
 | 017 | Modes | V106 batches/attendance, V113 time-window meeting | Live real-world class and attendance UAT |

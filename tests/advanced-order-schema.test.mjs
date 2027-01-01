@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8'),hash=n=>n.toString(16).padStart(64,'0');
-test('V112 regression of prior stitching operations after migration 016',async()=>{
+test('V117 draft amendments and regression of prior stitching operations',async()=>{
  const db=new PGlite();
  try{
   for(const m of ['001_foundation','002_super_admin'])await db.exec(await read('db/migrations/'+m+'.sql'));
@@ -47,7 +47,7 @@ test('V112 regression of prior stitching operations after migration 016',async()
   await db.exec(await read('db/migrations/004_customers_measurements.sql'));
 
   await db.exec(await read('db/migrations/005_stitching_orders.sql'));
-  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const customerCall=(t,tenant,action,data={})=>q('select tailo.v104_customers($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
   const cust=(await customerCall(hash(4),a,'customer_save',{customerId:null,branchId:aMain,name:'Ananya Rao',phone:'',email:'',address:'',consent:true})).id;
@@ -199,6 +199,60 @@ test('V112 regression of prior stitching operations after migration 016',async()
   await staff('advance',{orderId:quote.orderId,itemId:quoteItem.id,expectedStage:0});
   await own('cancel',{orderId:quote.orderId,reason:'Customer cancelled after cutting'});
   await assert.rejects(own('reopen',{orderId:quote.orderId,reason:'Not permitted'}),/reopen_not_allowed/);
+  // V117: edit an eligible pending order, preserving original order/garment history and capacity.
+  await own('policy_save',{branchId:aMain,policy:{...policy,capacityMode:'count',capacityLimit:2,confirmation:'manual',paymentMode:'none',requireFabric:false,requireDesign:false,requireMeasurement:false}});
+  const editDay=await day(40),newLine={...basic,due:editDay};
+  const editOrder=newOrder(newLine);await own('create',editOrder);
+  const details=()=>own('detail',{orderId:editOrder.orderId});
+  const first=await details();assert.equal(first.draft.editable,true);assert.equal(first.draft.history.length,0);
+  const amend=(kind,version,other={})=>({orderId:editOrder.orderId,amendmentId:randomUUID(),version,kind,reason:'Agreed with customer',customerAgreed:true,...other});
+  const add=amend('add',first.draft.version,{item:{...newLine,familyId:daughter},discount:1000,notes:'Revised instructions'});
+  await assert.rejects(staff('draft_amend',add),/owner_required/);
+  assert.equal((await staff('detail',{orderId:editOrder.orderId})).draft,undefined);
+  await assert.rejects(call(hash(6),b,'draft_amend',add),/order_access_required/);
+  await assert.rejects(own('draft_amend',{...add,customerAgreed:false}),/invalid_amendment/);
+  await assert.rejects(own('draft_amend',{...add,item:{...newLine,price:1}}),/price_changed/);
+  await assert.rejects(own('draft_amend',{...add,item:{...line,price:70000,due:editDay,familyId:daughter}}),/measurement_mismatch/);
+  await own('draft_amend',add);
+  assert.equal((await own('draft_amend',add)).replayed,true);
+  await assert.rejects(own('draft_amend',{...add,reason:'Changed request'}),/amendment_conflict/);
+  let edited=await details();assert.equal(edited.items.length,2);assert.equal(edited.order.total,159000);assert.equal(edited.draft.history.length,1);
+  assert.equal(edited.order.number,first.order.number);assert.equal(edited.order.hold_until,first.order.hold_until);assert.deepEqual(edited.order.policy,first.order.policy);
+  await assert.rejects(own('draft_amend',amend('header',first.draft.version)),/draft_changed/);
+  await assert.rejects(own('draft_amend',amend('add',edited.draft.version,{item:newLine})),/capacity_exceeded/);
+  const firstId=first.items[0].id;
+  const replacement={...chosen,due:editDay,designVersion:2,price:67000};
+  await assert.rejects(own('draft_amend',amend('replace',edited.draft.version,{itemId:firstId,item:{...replacement,designVersion:1}})),/design_changed/);
+  await own('draft_amend',amend('replace',edited.draft.version,{itemId:firstId,item:replacement}));
+  edited=await details();assert.equal(edited.order.total,146000);
+  assert.equal(edited.items.find(i=>i.id===firstId).design_snapshot.options[0].price,15000);
+  assert.equal(edited.items.find(i=>i.id===firstId).measurement_id,measure);
+  assert.equal(edited.draft.history[0].old_service,'Kurti');
+  assert.equal(edited.draft.history[0].new_service,'Custom blouse');
+  const otherId=edited.items.find(i=>i.id!==firstId).id;
+  await own('draft_amend',amend('remove',edited.draft.version,{itemId:otherId}));
+  edited=await details();assert.equal(edited.items.length,1);assert.equal(edited.order.total,66000);
+  assert.equal((await own('availability',{branchId:aMain,serviceId:otherService,day:editDay})).used,1);
+  await assert.rejects(own('draft_amend',amend('remove',edited.draft.version,{itemId:firstId})),/invalid_amendment_count/);
+  await assert.rejects(own('draft_amend',amend('header',edited.draft.version,{discount:999999})),/invalid_discount/);
+  await own('draft_amend',amend('header',edited.draft.version,{discount:2000,notes:'Final draft'}));
+  edited=await details();assert.equal(edited.order.total,65000);assert.equal(edited.order.notes,'Final draft');assert.equal(edited.draft.history.length,4);
+  await own('payment',{orderId:editOrder.orderId,paymentId:randomUUID(),amount:1000,method:'cash',reference:'Payment'});
+  await own('payment',{orderId:editOrder.orderId,paymentId:randomUUID(),amount:-1000,method:'cash',reference:'Refund'});
+  assert.equal((await details()).paid,0);assert.equal((await details()).draft.editable,false);
+  await assert.rejects(own('draft_amend',amend('header',edited.draft.version)),/draft_not_editable/);
+  const lockOrder=newOrder({...newLine,due:await day(41)});await own('create',lockOrder);
+  let lock=await own('detail',{orderId:lockOrder.orderId});assert.equal(lock.draft.editable,true);
+  await own('confirm',{orderId:lockOrder.orderId});assert.equal((await own('detail',{orderId:lockOrder.orderId})).draft.editable,false);
+  await assert.rejects(own('draft_amend',amend('header',lock.draft.version,{orderId:lockOrder.orderId})),/draft_not_editable/);
+  const expiryOrder=newOrder({...newLine,due:await day(42)});await own('create',expiryOrder);
+  const beforeExpiry=await own('detail',{orderId:expiryOrder.orderId});assert.equal(beforeExpiry.draft.editable,true);
+  await db.exec('reset role');
+  await db.query("update tailo.stitching_orders set hold_until=clock_timestamp()-interval '1 minute' where boutique_id=$1 and id=$2",[a,expiryOrder.orderId]);
+  await db.exec('set role tailo_boutique_runtime');
+  await assert.rejects(own('draft_amend',amend('header',beforeExpiry.draft.version,{orderId:expiryOrder.orderId})),/draft_not_editable/);
+  await assert.rejects(db.query('select * from tailo.stitching_draft_amendments'),/permission denied/);
+  await assert.rejects(q('select tailo.v121_draft_version($1,$2)',[a,editOrder.orderId]),/permission denied/);
   await db.exec('reset role; set role tailo_admin_runtime');
   await assert.rejects(q('select tailo.v105_orders($1,$2,$3,$4::jsonb)',[hash(2),a,'list','{}']),/permission denied/);
  }finally{await db.close()}

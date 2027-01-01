@@ -15,6 +15,7 @@ const events:Record<string,[string,string]>={
  request_accepted:['Your request has been accepted.','ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ.'],
  request_rejected:['Your request has been declined.','ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ನಿರಾಕರಿಸಲಾಗಿದೆ.'],
  request_withdrawn:['Your request has been withdrawn.','ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಹಿಂಪಡೆಯಲಾಗಿದೆ.'],
+ stitch_draft_amended:['Your pending stitching order has been updated.','ನಿಮ್ಮ ಬಾಕಿ ಇರುವ ಹೊಲಿಗೆ ಆರ್ಡರ್ ನವೀಕರಿಸಲಾಗಿದೆ.'],
  stitch_confirmed:['A stitching order has been confirmed.','ಹೊಲಿಗೆ ಆರ್ಡರ್ ದೃಢೀಕರಿಸಲಾಗಿದೆ.'],
  stitch_cancelled:['A stitching order has been cancelled.','ಹೊಲಿಗೆ ಆರ್ಡರ್ ರದ್ದುಪಡಿಸಲಾಗಿದೆ.'],
  stitch_reopened:['A stitching order has been reopened.','ಹೊಲಿಗೆ ಆರ್ಡರ್ ಮತ್ತೆ ತೆರೆಯಲಾಗಿದೆ.'],

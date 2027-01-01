@@ -24,3 +24,12 @@ test('V112 design, calendar and item actions use the restricted order API',async
  const closed=await handleOrders(req({action:'reschedule'}),config,async()=>{throw Object.assign(Error('calendar_closed sensitive database context'),{code:'22023'})});
  assert.equal(closed.status,400);assert.deepEqual(await closed.json(),{error:'This date is blocked or a non-working day.'});
 });
+test('V117 draft amendments require same-origin boutique authentication and map conflict safely',async()=>{
+ const data={action:'draft_amend',orderId:tenant,kind:'header',amendmentId:tenant,customerAgreed:true};
+ let args;const store=async(...v)=>{args=v;return {revision:1}};
+ assert.equal((await handleOrders(req(data,{session:false}),config,store)).status,401);
+ assert.equal((await handleOrders(req(data,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+ assert.equal((await handleOrders(req(data),config,store)).status,200);assert.equal(args[2],'draft_amend');assert.deepEqual(args[3],data);
+ const r=await handleOrders(req(data),config,async()=>{throw Object.assign(Error('draft_changed private database context'),{code:'22023'})});
+ assert.equal(r.status,400);assert.deepEqual(await r.json(),{error:'Order changed. Reopen the order before editing.'});
+});

@@ -149,7 +149,7 @@ test('V112 storefront design approval and V109 regression',async()=>{
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
@@ -278,6 +278,18 @@ test('V112 storefront design approval and V109 regression',async()=>{
   const detail=await stitch('detail',{orderId:req});
   assert.equal(detail.order.total,60000);assert.equal(detail.items[0].design_snapshot.options[0].option,'Boat');
   assert.ok((await portal('orders')).stitching.some(o=>o.total===60000));
+  // V117: linked customer sees a generic amendment notice and new amount.
+  assert.equal(detail.draft.editable,true);
+  const amendment={orderId:req,amendmentId:randomUUID(),version:detail.draft.version,kind:'header',discount:1000,notes:'Customer agreed',reason:'Agreed discount',customerAgreed:true};
+  await stitch('draft_amend',amendment);await stitch('draft_amend',amendment);
+  assert.ok((await portal('orders')).stitching.some(o=>o.total===59000));
+  const amendedNotices=(await inbox('notices')).items.filter(n=>n.event_code==='stitch_draft_amended');
+  assert.equal(amendedNotices.length,1);assert.equal(amendedNotices[0].entity_id,undefined);
+  const latestSettings=await settingsCall('notice_settings');
+  const mutedSettings=await settingsCall('notice_save',{...latestSettings,customer:false});
+  await stitch('draft_amend',{...amendment,amendmentId:randomUUID(),version:(await stitch('detail',{orderId:req})).draft.version,discount:2000});
+  assert.equal((await inbox('notices')).items.filter(n=>n.event_code==='stitch_draft_amended').length,1);
+  await settingsCall('notice_save',{...mutedSettings,customer:true});
   await manage('registration_decide',{userId,decision:'revoke'});
   assert.ok((await inbox('notices')).items.every(n=>n.entity_type==='registration'));
   await assert.rejects(inbox('read_notice',{id:notices.find(n=>n.event_code==='shop_refund').id}),/notice_access_required/);
