@@ -16,3 +16,12 @@ test('V108 finance API uses authenticated same-origin POST and hides unexpected 
  assert.equal(args[0],await tokenHash(token));assert.equal(args[1],tenant);
  const r=await handleFinance(req({action:'setup'}),config,async()=>{throw Error('private detail')});assert.equal(r.status,503);assert.ok(!(await r.text()).includes('private detail'));
 });
+
+test('V128 credit note register uses the authenticated finance API',async()=>{
+ const payload={action:'credit_notes',search:'CN-ST',offset:0};
+ let args;const store=async(...v)=>{args=v;return []};
+ assert.equal((await handleFinance(req(payload,{session:false}),config,store)).status,401);
+ assert.equal((await handleFinance(req(payload,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+ assert.equal((await handleFinance(req(payload),config,store)).status,200);
+ assert.equal(args[0],await tokenHash(token));assert.equal(args[1],tenant);assert.equal(args[2],'credit_notes');assert.deepEqual(args[3],payload);
+});

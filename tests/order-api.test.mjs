@@ -63,3 +63,15 @@ test('V124 garment cancellation actions require the correct authenticated origin
  const r=await handleOrders(req({action:'item_cancel'}),config,async()=>{throw Object.assign(Error('cancellation_refund_required confidential context'),{code:'22023'})});
  assert.equal(r.status,400);assert.equal((await r.json()).error,'Record the actual refund required to bring net payments within the revised total first.');
 });
+
+test('V128 credit refund confirmation is passed through and database errors are sanitized',async()=>{
+ const payload={action:'payment',orderId:tenant,amount:-100,refundConfirmed:true};
+ let args;const store=async(...v)=>{args=v;return {ok:true}};
+ assert.equal((await handleOrders(req(payload,{session:false}),config,store)).status,401);
+ assert.equal((await handleOrders(req(payload),config,store)).status,200);
+ assert.equal(args[2],'payment');assert.deepEqual(args[3],payload);
+ for(const code of ['credit_refund_pending','credit_refund_changed','bill_credit_mismatch']){
+  const r=await handleOrders(req(payload),config,async()=>{throw Object.assign(Error(code+' private context'),{code:'22023'})});
+  assert.equal(r.status,400);const body=await r.json();assert.ok(body.error);assert.ok(!body.error.includes('private context'));
+ }
+});

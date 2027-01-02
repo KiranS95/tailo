@@ -96,6 +96,7 @@ test('V125 converted supplier receipts, V114 supplier returns, cash close and bi
   await db.exec(await read('db/migrations/029_purchase_unit_conversion.sql'));
   await db.exec(await read('db/migrations/030_garment_materials.sql'));
   await db.exec(await read('db/migrations/031_roll_batch_tracking.sql'));
+  await db.exec(await read('db/migrations/032_stitching_credit_notes.sql'));
   await db.exec('set role tailo_boutique_runtime');
   assert.equal((await c('setup')).purchaseUnitConversion,true);
   const legacy=(await c('purchase_detail',{purchaseId:p})).lines[0];

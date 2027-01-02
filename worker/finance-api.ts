@@ -4,7 +4,7 @@ import {tokenHash} from './auth-crypto.ts';
 type Data=Record<string,unknown>;
 export type FinanceStore=(hash:string,tenant:string,action:string,data:Data)=>Promise<unknown>;
 export function financeStore(connection:string):FinanceStore{const sql=neon(connection);return async(hash,tenant,action,data)=>(await sql`select tailo.v111_finance(${hash},${tenant}::uuid,${action},${JSON.stringify(data)}::jsonb) result`)[0].result}
-const actions=['setup','summary','ledger','obligations','entry','reverse','receipt','bill_issue','bill_read'];
+const actions=['setup','summary','ledger','obligations','entry','reverse','receipt','bill_issue','bill_read','credit_notes'];
 export async function handleFinance(request:Request,c:AuthConfig|null,store:FinanceStore|null){
  if(!validConfig(c)||!store)return json({error:'Finance module is not configured'},503);
  const url=new URL(request.url),m=url.pathname.match(/^\/api\/boutique\/finance\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i);
