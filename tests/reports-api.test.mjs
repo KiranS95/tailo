@@ -16,3 +16,16 @@ test('V116 operational reports use same-origin boutique sessions and fixed repor
  assert.deepEqual(args.slice(0,3),[await tokenHash(token),tenant,'report']);
  const r=await handleReports(req({action:'setup'}),config,async()=>{throw Error('private detail')});assert.equal(r.status,503);assert.ok(!(await r.text()).includes('private detail'));
 });
+test('V121 layout actions preserve authentication and tenant-scoped routing; conflict errors are sanitized',async()=>{
+ let args;const store=async(...a)=>{args=a;return []};
+ for(const action of ['layout_list','layout_save','layout_delete']){
+  assert.equal((await handleReports(req({action,kind:'stock'},{cookie:'__Host-tailo-learner-session'}),config,store)).status,401);
+  assert.equal((await handleReports(req({action,kind:'stock'},{requestOrigin:'https://evil.example'}),config,store)).status,403);
+  assert.equal((await handleReports(req({action,kind:'arbitrary'}),config,store)).status,400);
+  const r=await handleReports(req({action,kind:'stock'}),config,store);
+  assert.equal(r.status,200);assert.deepEqual(args.slice(0,3),[await tokenHash(token),tenant,action]);assert.match(r.headers.get('Cache-Control'),/no-store/);
+ }
+ for(const [code,status] of [['23505',409],['40001',409],['42501',403],['22023',400]]){
+  const r=await handleReports(req({action:'layout_save',kind:'stock'}),config,async()=>{throw Object.assign(Error('private detail'),{code})});assert.equal(r.status,status);assert.ok(!(await r.text()).includes('private detail'));
+ }
+});

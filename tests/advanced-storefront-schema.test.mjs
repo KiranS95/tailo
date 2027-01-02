@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8'),hash=n=>n.toString(16).padStart(64,'0');
-test('V118 public design gallery, V117 amendments and storefront regression',async()=>{
+test('V121 report layouts, public design gallery, amendments and storefront regression',async()=>{
  const db=new PGlite();
  try{
   for(const m of ['001_foundation','002_super_admin'])await db.exec(await read('db/migrations/'+m+'.sql'));
@@ -149,7 +149,7 @@ test('V118 public design gallery, V117 amendments and storefront regression',asy
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
@@ -282,6 +282,50 @@ test('V118 public design gallery, V117 amendments and storefront regression',asy
   assert.equal((await rpt('fees',{},hash(46))).length,0);
   await assert.rejects(rpt('stock',{branchId:aMain},hash(46)),/branch_access_required/);
   assert.ok((await rpt('stock',{lowOnly:false},hash(46))).every(r=>r.branch==='Second'));
+  // V121: report layout metadata is private and bounded; existing report authorization remains authoritative.
+  const layout=(act,d={},token=hash(4),tenant=a)=>q('select tailo.v125_report_layouts($1,$2,$3,$4::jsonb) result',[token,tenant,act,JSON.stringify({kind:'stock',...d})]);
+  const layoutId=randomUUID(),layoutInput={id:layoutId,revision:0,name:'Stock review',filters:{branchId:aMain,search:'CT-1',lowOnly:false,rows:['never persist']},columns:['sku','available','branch']};
+  const saved=await layout('layout_save',layoutInput);
+  assert.equal(saved.revision,1);assert.deepEqual(saved.columns,['sku','available','branch']);assert.equal(saved.filters.rows,undefined);assert.equal(saved.filters.branchId,aMain);
+  assert.deepEqual(await layout('layout_list'),[saved]);
+  assert.deepEqual(await layout('layout_list',{},hash(46)),[]);
+  await assert.rejects(layout('layout_save',{...layoutInput,revision:1},hash(46)),/layout_changed/);
+  await assert.rejects(layout('layout_save',{...layoutInput,id:randomUUID()},hash(46)),/branch_access_required/);
+  await assert.rejects(layout('layout_list',{},hash(8)),/reports_permission_required/);
+  await assert.rejects(layout('layout_list',{},hash(4),b),/tenant_access_required/);
+  await assert.rejects(layout('layout_save',{...layoutInput,id:randomUUID(),columns:['purchase_price']}),/invalid_layout_columns/);
+  await assert.rejects(layout('layout_save',{...layoutInput,id:randomUUID(),columns:['sku','sku']}),/invalid_layout_columns/);
+  await assert.rejects(layout('layout_save',{...layoutInput,id:randomUUID(),columns:[]}),/invalid_layout_columns/);
+  await assert.rejects(layout('layout_save',{...layoutInput,id:randomUUID(),name:'STOCK REVIEW'}),/duplicate key/);
+  await assert.rejects(layout('layout_save',{...layoutInput,id:randomUUID(),kind:'deadlines',columns:['due'],filters:{...layoutInput.filters,from:today,to:'2099-01-01'}}),/invalid_dates/);
+  const changed=await layout('layout_save',{...layoutInput,revision:1,name:'Stock review 2',columns:['branch','sku']});
+  assert.equal(changed.revision,2);assert.deepEqual(changed.columns,['branch','sku']);
+  await assert.rejects(layout('layout_delete',{id:layoutId,revision:1}),/layout_changed/);
+  await assert.rejects(layout('layout_delete',{id:layoutId,revision:2},hash(46)),/layout_changed/);
+  assert.deepEqual(await layout('layout_delete',{id:layoutId,revision:2}),{ok:true});
+  assert.deepEqual(await layout('layout_list'),[]);
+  const datedLayout=await layout('layout_save',{...layoutInput,id:randomUUID(),kind:'repeat',name:'Repeat customers today',columns:['branch','orders'],filters:{...layoutInput.filters,from:today,to:today}});
+  assert.equal(datedLayout.filters.from,today);
+  const staffLayout=await layout('layout_save',{...layoutInput,id:randomUUID(),filters:{...layoutInput.filters,branchId:second}},hash(46));
+  assert.equal(staffLayout.filters.branchId,second);assert.deepEqual(await layout('layout_list',{},hash(46)),[staffLayout]);
+  assert.deepEqual(await layout('layout_list'),[]);
+  // The 20-layout limit includes all report types; one repeat layout already exists.
+  for(let i=0;i<19;i++)await layout('layout_save',{...layoutInput,id:randomUUID(),name:'Stock layout '+i});
+  await assert.rejects(layout('layout_save',{...layoutInput,id:randomUUID(),name:'Beyond limit'}),/layout_limit/);
+  await assert.rejects(db.query('select * from tailo.report_layouts'),/permission denied/);
+  // Remove staff branch assignment as migration owner; saved metadata must no longer be listed or editable.
+  await db.exec('reset role');
+  const staffUser=(await db.query("select user_id as id from tailo.boutique_identity where email='reporter@gmail.com'")).rows[0]?.id;
+  await db.query('delete from tailo.membership_branches where boutique_id=$1 and user_id=$2 and branch_id=$3',[a,staffUser,second]);
+  await db.exec('set role tailo_boutique_runtime');
+  assert.deepEqual(await layout('layout_list',{},hash(46)),[]);
+  await assert.rejects(layout('layout_save',{...staffLayout,id:staffLayout.id,revision:1},hash(46)),/branch_access_required/);
+  await assert.rejects(rpt('stock',{branchId:second},hash(46)),/branch_access_required/);
+  await db.exec('reset role');
+  await db.query('insert into tailo.membership_branches(boutique_id,user_id,branch_id) values($1,$2,$3)',[a,staffUser,second]);
+  await db.exec('set role tailo_boutique_runtime');
+  assert.deepEqual(await layout('layout_list',{},hash(46)),[staffLayout]);
+
   await assert.rejects(db.query('select * from tailo.stitching_orders'),/permission denied/);
   const notices=(await inbox('notices')).items;
   assert.ok(notices.some(n=>n.event_code==='shop_refund'));
