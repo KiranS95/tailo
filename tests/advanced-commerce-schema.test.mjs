@@ -50,7 +50,7 @@ test('V114 supplier, stock returns, cash close and billing',async()=>{
 
   await db.exec(await read('db/migrations/006_courses_students.sql'));
   await db.exec(await read('db/migrations/007_student_portal_media.sql'));
-  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_admin_runtime');
   const pp=(t,act,d={})=>q('select tailo.v119_admin($1,$2,$3::jsonb) result',[t,act,JSON.stringify(d)]);
   await q("select tailo.v102_begin_admin_session('admin-sub','admin@gmail.com','Admin',$1)",[hash(33)]);

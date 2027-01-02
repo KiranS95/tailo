@@ -41,3 +41,16 @@ test('V122 full export uses only authenticated fixed report actions and refuses 
   const r=await handleReports(req(data),config,async()=>{throw Object.assign(Error('private detail'),{code})});assert.equal(r.status,status);assert.ok(!(await r.text()).includes('private detail'));
  }
 });
+test('V123 dashboard actions are authenticated tenant-scoped operations, with bounded errors',async()=>{
+ let args;const store=async(...a)=>{args=a;return {revision:0,widgets:[]}};
+ for(const action of ['dashboard_get','dashboard_save','dashboard_value']){
+  assert.equal((await handleReports(req({action},{cookie:'__Host-tailo-learner-session'}),config,store)).status,401);
+  assert.equal((await handleReports(req({action},{requestOrigin:'https://evil.example'}),config,store)).status,403);
+  const r=await handleReports(req({action}),config,store);
+  assert.equal(r.status,200);assert.deepEqual(args.slice(0,3),[await tokenHash(token),tenant,action]);assert.match(r.headers.get('Cache-Control'),/no-store/);
+ }
+ assert.equal((await handleReports(req({action:'dashboard_internal'}),config,store)).status,400);
+ for(const [code,status] of [['54000',422],['42501',403],['40001',409],['22023',400]]){
+  const r=await handleReports(req({action:'dashboard_save'}),config,async()=>{throw Object.assign(Error('private detail'),{code})});assert.equal(r.status,status);assert.ok(!(await r.text()).includes('private detail'));
+ }
+});
