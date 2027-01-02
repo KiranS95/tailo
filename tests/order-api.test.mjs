@@ -75,3 +75,17 @@ test('V128 credit refund confirmation is passed through and database errors are 
   assert.equal(r.status,400);const body=await r.json();assert.ok(body.error);assert.ok(!body.error.includes('private context'));
  }
 });
+
+test('V129 complete cancellation and closed settlement are authenticated with sanitized errors',async()=>{
+ const payload={action:'close_cancel',orderId:tenant,closureId:tenant,version:'test',retainedCharge:1000,customerAgreed:true,reason:'Agreed'};
+ let args;const store=async(...v)=>{args=v;return {ok:true}};
+ assert.equal((await handleOrders(req(payload,{session:false}),config,store)).status,401);
+ assert.equal((await handleOrders(req(payload,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+ assert.equal((await handleOrders(req(payload),config,store)).status,200);assert.equal(args[2],'close_cancel');assert.deepEqual(args[3],payload);
+ const payment={action:'payment',orderId:tenant,amount:1000,receiptConfirmed:true};
+ assert.equal((await handleOrders(req(payment),config,store)).status,200);assert.deepEqual(args[3],payment);
+ for(const code of ['order_closure_not_allowed','closure_payment_invalid','closure_payment_changed','closure_reopen_not_allowed']){
+  const r=await handleOrders(req(payload),config,async()=>{throw Object.assign(Error(code+' private context'),{code:'22023'})});
+  assert.equal(r.status,400);assert.ok(!(await r.text()).includes('private context'));
+ }
+});

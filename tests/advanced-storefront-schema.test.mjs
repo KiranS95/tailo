@@ -149,7 +149,7 @@ test('V123 report analysis and dashboards, exports, layouts and storefront regre
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations','029_purchase_unit_conversion','030_garment_materials','031_roll_batch_tracking','032_stitching_credit_notes'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations','029_purchase_unit_conversion','030_garment_materials','031_roll_batch_tracking','032_stitching_credit_notes','033_stitching_order_closure'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
@@ -581,6 +581,23 @@ test('V123 report analysis and dashboards, exports, layouts and storefront regre
   assert.equal(customerCancellation.cancelled_items[0].retained_charge,1000);assert.equal(customerCancellation.cancelled_items[0].reason,undefined);
   assert.equal(customerCancellation.cancelled_items[0].item_snapshot,undefined);
   assert.equal((await inbox('notices')).items.filter(n=>n.event_code==='stitch_item_cancelled').length,1);
+  // V129: the customer sees the closed order and revised charge, not owner-only snapshot or reason.
+  const financialCall=(action,data)=>q('select tailo.v111_finance($1,$2,$3,$4::jsonb) result',[hash(4),a,action,JSON.stringify(data)]);
+  const original=await financialCall('bill_issue',{source:'stitching',sourceId:garmentOrder});
+  await stitch('payment',{orderId:garmentOrder,paymentId:randomUUID(),amount:51000,method:'cash',reference:'Verified payment'});
+  const lastDetail=await stitch('detail',{orderId:garmentOrder});
+  const close={orderId:garmentOrder,closureId:randomUUID(),version:lastDetail.closureQuote.version,retainedCharge:4000,reason:'Private closure reason',customerAgreed:true};
+  const beforeCloseNotices=(await inbox('notices')).items.filter(n=>n.event_code==='stitch_cancelled').length;
+  await stitch('close_cancel',close);await stitch('close_cancel',close);
+  const closedCustomer=(await portal('orders')).stitching.find(o=>o.id===garmentOrder);
+  assert.equal(closedCustomer.cancelled,true);assert.equal(closedCustomer.financial_closure,true);assert.equal(closedCustomer.total,5000);
+  assert.equal(closedCustomer.paid,51000);assert.equal(closedCustomer.items.length,1);assert.equal(closedCustomer.cancelled_items.length,1);
+  assert.equal(closedCustomer.closure,undefined);assert.ok(!JSON.stringify(closedCustomer).includes('Private closure reason'));
+  assert.deepEqual((await financialCall('bill_read',{source:'stitching',sourceId:garmentOrder})).snapshot,original.snapshot);
+  const noticeCount=(await inbox('notices')).items.filter(n=>n.event_code==='stitch_cancelled').length;
+  assert.equal(noticeCount,beforeCloseNotices+1);
+  await stitch('payment',{orderId:garmentOrder,paymentId:randomUUID(),amount:-46000,method:'upi',reference:'Verified refund',refundConfirmed:true});
+  assert.equal((await portal('orders')).stitching.find(o=>o.id===garmentOrder).paid,5000);
   await manage('registration_decide',{userId,decision:'revoke'});
   assert.ok((await inbox('notices')).items.every(n=>n.entity_type==='registration'));
   await assert.rejects(inbox('read_notice',{id:notices.find(n=>n.event_code==='shop_refund').id}),/notice_access_required/);

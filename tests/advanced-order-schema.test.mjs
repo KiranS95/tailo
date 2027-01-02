@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8'),hash=n=>n.toString(16).padStart(64,'0');
-test('V128 stitching credit notes and refunds, V127 roll tracking, V126 garment materials, V124 cancellations, draft amendments and prior stitching regressions',async()=>{
+test('V129 whole-order closure, V128 stitching credit notes and refunds, V127 roll tracking, V126 garment materials, V124 cancellations, draft amendments and prior stitching regressions',async()=>{
  const db=new PGlite();
  try{
   for(const m of ['001_foundation','002_super_admin'])await db.exec(await read('db/migrations/'+m+'.sql'));
@@ -53,7 +53,7 @@ test('V128 stitching credit notes and refunds, V127 roll tracking, V126 garment 
   await db.exec(await read('db/migrations/004_customers_measurements.sql'));
 
   await db.exec(await read('db/migrations/005_stitching_orders.sql'));
-  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations','029_purchase_unit_conversion','030_garment_materials','031_roll_batch_tracking','032_stitching_credit_notes'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations','029_purchase_unit_conversion','030_garment_materials','031_roll_batch_tracking','032_stitching_credit_notes','033_stitching_order_closure'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const customerCall=(t,tenant,action,data={})=>q('select tailo.v104_customers($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
   const cust=(await customerCall(hash(4),a,'customer_save',{customerId:null,branchId:aMain,name:'Ananya Rao',phone:'',email:'',address:'',consent:true})).id;
@@ -394,6 +394,107 @@ test('V128 stitching credit notes and refunds, V127 roll tracking, V126 garment 
   assert.deepEqual(seqAfter.snapshot,seqBill.snapshot);assert.equal(seqAfter.creditNotes.length,2);
   assert.equal(seqAfter.currentTotal,seqBill.snapshot.total-firstCredit.creditNote.amount);
   assert.equal(seqAfter.paid,0);assert.equal(seqAfter.balance,seqAfter.currentTotal);
+  // V129: whole billed closure aggregates credits and retains original lines and bill.
+  const closeDay=await day(54),closeOrder={...cancelOrder,orderId:randomUUID(),items:cancelOrder.items.map(i=>({...i,due:closeDay}))};
+  await own('create',closeOrder);await own('confirm',{orderId:closeOrder.orderId});
+  const closeBill=await finance('bill_issue',{source:'stitching',sourceId:closeOrder.orderId});
+  const closeDetail=()=>own('detail',{orderId:closeOrder.orderId});
+  const closePayload=(d,charge=20000,other={})=>({orderId:d.order.id,closureId:randomUUID(),version:d.closureQuote.version,retainedCharge:charge,reason:'Customer agreed cancellation',customerAgreed:true,...other});
+  let cl=await closeDetail();assert.equal(cl.closureQuote.count,2);assert.equal(cl.closureQuote.remainingValue,150000);assert.equal(cl.closureQuote.eligible,true);
+  const staleClosure=closePayload(cl);
+  await own('payment',{orderId:closeOrder.orderId,paymentId:randomUUID(),amount:100000,method:'cash',reference:'Paid advance'});
+  await assert.rejects(own('close_cancel',staleClosure),/cancellation_changed/);
+  cl=await closeDetail();
+  await assert.rejects(staff('close_cancel',closePayload(cl)),/owner_required/);
+  await assert.rejects(call(hash(6),b,'close_cancel',closePayload(cl)),/order_access_required/);
+  await assert.rejects(own('close_cancel',closePayload(cl,150001)),/invalid_cancellation_charge/);
+  await assert.rejects(own('close_cancel',closePayload(cl,0,{customerAgreed:false})),/invalid_item_cancellation/);
+  assert.equal((await own('availability',{branchId:aMain,serviceId:otherService,day:closeDay})).used,2);
+  const closeBefore=(await finance('summary',scope)).stitchingBilling;
+  const closeCmd=closePayload(cl);const closed=await own('close_cancel',closeCmd);
+  assert.equal(closed.newTotal,20000);assert.equal(closed.creditNote.amount,130000);assert.equal(closed.refundPending,80000);
+  assert.equal((await own('close_cancel',closeCmd)).replayed,true);
+  await assert.rejects(own('close_cancel',{...closeCmd,reason:'Different'}),/cancellation_conflict/);
+  cl=await closeDetail();assert.equal(cl.order.cancelled,true);assert.equal(cl.order.total,20000);assert.equal(cl.order.discount,0);
+  assert.equal(cl.items.length,2);assert.equal(cl.closure.count,2);assert.equal(cl.closure.creditNumber,closed.creditNote.number);assert.equal(cl.closureQuote,null);
+  assert.equal(cl.refundPending,80000);assert.equal(cl.paid,100000);assert.equal(cl.payments.length,1);assert.equal(cl.creditNotes.length,1);
+  assert.equal(cl.creditNotes[0].snapshot.garments.length,2);assert.equal(cl.creditNotes[0].closureId,closeCmd.closureId);
+  assert.equal((await own('availability',{branchId:aMain,serviceId:otherService,day:closeDay})).used,0);
+  const closureReport=await q('select tailo.v120_reports($1,$2,$3,$4::jsonb) result',[hash(4),a,'export',JSON.stringify({kind:'deadlines',branchId:aMain,from:closeDay,to:closeDay})]);
+  assert.equal(closureReport[0].garments,2);assert.equal(closureReport[0].cancelled,2);assert.equal(closureReport[0].in_progress,0);
+  const closureList=(await own('list',{search:cl.order.number}))[0];assert.equal(closureList.financialClosure,true);
+  await assert.rejects(own('reopen',{orderId:closeOrder.orderId,reason:'Reopen attempt'}),/closure_reopen_not_allowed/);
+  await assert.rejects(own('advance',{orderId:closeOrder.orderId,itemId:cl.items[0].id,expectedStage:0}),/order_cancelled/);
+  const closedDoc=await finance('bill_read',{source:'stitching',sourceId:closeOrder.orderId});
+  assert.deepEqual(closedDoc.snapshot,closeBill.snapshot);assert.equal(closedDoc.currentState,'cancelled');assert.equal(closedDoc.currentTotal,20000);assert.equal(closedDoc.refundPending,80000);
+  assert.equal((await finance('bill_issue',{source:'stitching',sourceId:closeOrder.orderId})).number,closeBill.number);
+  const closureOutstanding=(await finance('obligations',{...scope,outstanding:true,search:cl.order.number}))[0];
+  assert.equal(closureOutstanding.financialClosure,true);assert.equal(closureOutstanding.refundPending,80000);
+  let closeSummary=(await finance('summary',scope)).stitchingBilling;
+  assert.equal(closeSummary.creditNotes,closeBefore.creditNotes+130000);assert.equal(closeSummary.refunds,closeBefore.refunds);assert.equal(closeSummary.refundPending,closeBefore.refundPending+80000);
+  const settlePart={orderId:closeOrder.orderId,paymentId:randomUUID(),amount:-30000,method:'upi',reference:'Returned UPI',refundConfirmed:true};
+  await assert.rejects(own('payment',{...settlePart,refundConfirmed:false}),/closure_payment_invalid/);
+  await assert.rejects(own('payment',{...settlePart,amount:-80001}),/closure_payment_invalid/);
+  await assert.rejects(own('payment',{...settlePart,amount:100}),/closure_payment_invalid/);
+  await assert.rejects(staff('payment',settlePart),/owner_required/);
+  await own('payment',settlePart);assert.equal((await own('payment',settlePart)).replayed,true);
+  assert.equal((await closeDetail()).refundPending,50000);
+  const settleRest={...settlePart,paymentId:randomUUID(),amount:-50000,method:'cash',reference:'Returned cash'};
+  await own('payment',settleRest);assert.equal((await own('payment',settleRest)).replayed,true);
+  await assert.rejects(own('payment',{...settleRest,paymentId:randomUUID()}),/closure_payment_changed/);
+  cl=await closeDetail();assert.equal(cl.refundPending,0);assert.equal(cl.paid,20000);
+  closeSummary=(await finance('summary',scope)).stitchingBilling;
+  assert.equal(closeSummary.refunds,closeBefore.refunds+80000);assert.equal(closeSummary.refundPending,closeBefore.refundPending);
+  assert.equal((await finance('obligations',{...scope,outstanding:true,search:cl.order.number})).length,0);
+
+  // Closing the final garment after prior notes does not erase the earlier fees.
+  sq=await own('detail',{orderId:sequence.orderId});assert.equal(sq.closureQuote.count,1);assert.equal(sq.closureQuote.eligible,true);
+  const priorFee=sq.closureQuote.retainedCharges,charge=10000;
+  const balanceBefore=(await finance('summary',scope)).balance;
+  const last=await own('close_cancel',closePayload(sq,charge));
+  assert.equal(last.newTotal,priorFee+charge);
+  assert.equal(last.creditNote.amount,sq.closureQuote.remainingValue-charge);
+  const seqClosed=await finance('bill_read',{source:'stitching',sourceId:sequence.orderId});
+  assert.deepEqual(seqClosed.snapshot,seqBill.snapshot);assert.equal(seqClosed.creditNotes.length,3);assert.equal(seqClosed.balance,last.newTotal);
+  assert.equal(seqClosed.creditNotes.reduce((n,z)=>n+z.amount,0),seqBill.snapshot.total-last.newTotal);
+  assert.equal((await finance('summary',scope)).balance,balanceBefore-sq.order.total+last.newTotal);
+  assert.equal((await finance('obligations',{...scope,outstanding:true,search:sq.order.number}))[0].total,last.newTotal);
+  const chargeReceipt={orderId:sequence.orderId,paymentId:randomUUID(),amount:charge,method:'cash',reference:'Actual charge received',receiptConfirmed:true};
+  await assert.rejects(own('payment',{...chargeReceipt,receiptConfirmed:false}),/closure_payment_invalid/);
+  await assert.rejects(own('payment',{...chargeReceipt,amount:last.newTotal+1}),/closure_payment_invalid/);
+  await own('payment',chargeReceipt);assert.equal((await own('payment',chargeReceipt)).replayed,true);
+  assert.equal((await finance('bill_read',{source:'stitching',sourceId:sequence.orderId})).balance,priorFee);
+  await own('payment',{...chargeReceipt,paymentId:randomUUID(),amount:priorFee});
+  assert.equal((await finance('bill_read',{source:'stitching',sourceId:sequence.orderId})).balance,0);
+
+  // A delivered garment protects the order. Unbilled confirmed closure retains the
+  // pre-bill actual-refund prerequisite and may issue a fee-only bill later.
+  assert.equal(fd.closureQuote.eligible,false);await assert.rejects(own('close_cancel',closePayload(fd,0)),/order_closure_not_allowed/);
+  const unbilled=newOrder({...newLine,due:await day(55)});
+  await own('create',unbilled);await own('confirm',{orderId:unbilled.orderId});
+  let ud=await own('detail',{orderId:unbilled.orderId});
+  await own('item_cancel_policy',{branchId:aMain,mode:'disabled'});
+  ud=await own('detail',{orderId:unbilled.orderId});assert.equal(ud.closureQuote.eligible,false);
+  await assert.rejects(own('close_cancel',closePayload(ud,0)),/order_closure_not_allowed/);
+  await own('item_cancel_policy',{branchId:aMain,mode:'before_start'});
+  await own('advance',{orderId:unbilled.orderId,itemId:ud.items[0].id,expectedStage:0});
+  ud=await own('detail',{orderId:unbilled.orderId});assert.equal(ud.closureQuote.eligible,false);
+  await assert.rejects(own('close_cancel',closePayload(ud,0)),/order_closure_not_allowed/);
+  await own('item_cancel_policy',{branchId:aMain,mode:'before_delivery'});
+  await own('payment',{orderId:unbilled.orderId,paymentId:randomUUID(),amount:20000,method:'cash',reference:'Advance'});
+  ud=await own('detail',{orderId:unbilled.orderId});
+  await assert.rejects(own('close_cancel',closePayload(ud,10000)),/cancellation_refund_required/);
+  await own('payment',{orderId:unbilled.orderId,paymentId:randomUUID(),amount:-15000,method:'cash',reference:'Actual refund before closure'});
+  ud=await own('detail',{orderId:unbilled.orderId});
+  const unbilledClosed=await own('close_cancel',closePayload(ud,10000));
+  assert.equal(unbilledClosed.creditNote,null);assert.equal(unbilledClosed.newTotal,10000);
+  const feeBill=await finance('bill_issue',{source:'stitching',sourceId:unbilled.orderId});
+  assert.equal(feeBill.snapshot.total,10000);assert.equal(feeBill.snapshot.discount,0);assert.equal(feeBill.snapshot.lines.length,1);
+  assert.equal(feeBill.snapshot.lines[0].amount,10000);assert.equal(feeBill.balance,5000);
+  await assert.rejects(own('reopen',{orderId:unbilled.orderId,reason:'Not allowed'}),/closure_reopen_not_allowed/);
+  await assert.rejects(db.query('select * from tailo.stitching_order_closures'),/permission denied/);
+  await assert.rejects(q('select tailo.v133_closure_quote($1,$2)',[a,unbilled.orderId]),/permission denied/);
+  await assert.rejects(q('select tailo.v133_issue_closure_credit($1,$2)',[a,closeCmd.closureId]),/permission denied/);
   // Reports-only users can see scoped aggregate billing, not customer credit documents.
   const repRole=(await ws(hash(4),a,'role',{id:null,code:'reports_finance',name:'Reports only',permissions:['reports.view']})).id;
   await ws(hash(4),a,'invite',{email:'reporter@gmail.com',roleId:repRole,branchIds:[aMain]});
@@ -592,6 +693,17 @@ test('V128 stitching credit notes and refunds, V127 roll tracking, V126 garment 
   await shop('move',{...consume,variantId:buttons,kind:'receipt',qty:1,movementId:randomUUID()});
   await assert.rejects(mat('material_adjust',{...adj(buttonIssue.id,'reverse_return',0,m1),targetId:buttonReturn.id}),/roll_insufficient/);
   assert.equal(await stock(buttons),1);
+  // Whole cancellation preserves original physical issue and enables explicit tracked return, never auto-restocks.
+  const closedMatOrder=await own('detail',{orderId:materialOrder.orderId});
+  const beforeWholeStock=await stock();
+  assert.equal(closedMatOrder.closureQuote.eligible,true);
+  const closedMat=await own('close_cancel',closePayload(closedMatOrder,0));
+  assert.equal(closedMat.newTotal,0);assert.equal(await stock(),beforeWholeStock);
+  assert.equal((await detailMat(m1)).garment.status,'cancelled');
+  await assert.rejects(mat('material_issue',issue(m1,.1)),/material_issue_not_allowed/);
+  const materialHistory=await detailMat(m1);assert.ok(materialHistory.issues.length>0);
+  await mat('material_adjust',{...adj(nextCost.id,'return',.1,m1),rollPlans:plan('in',[{label:'Whole closure remnant',qty:.1}],aMain,variant)});
+  assert.equal(await stock(),Math.round((beforeWholeStock+.1)*1000)/1000);
   await assert.rejects(db.query('select * from tailo.roll_pending_plans'),/permission denied/);
   await assert.rejects(db.query('select * from tailo.stock_lots'),/permission denied/);
   await assert.rejects(db.query('select * from tailo.garment_material_issues'),/permission denied/);
