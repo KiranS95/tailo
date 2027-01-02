@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8'),hash=n=>n.toString(16).padStart(64,'0');
-test('V124 garment cancellations, draft amendments and prior stitching regressions',async()=>{
+test('V126 garment materials, V124 cancellations, draft amendments and prior stitching regressions',async()=>{
  const db=new PGlite();
  try{
   for(const m of ['001_foundation','002_super_admin'])await db.exec(await read('db/migrations/'+m+'.sql'));
@@ -43,11 +43,17 @@ test('V124 garment cancellations, draft amendments and prior stitching regressio
   await ws(hash(4),a,'invite',{email:'tailor@gmail.com',roleId:tailor,branchIds:[aMain]});
   await begin('staff-sub','staff@gmail.com',hash(7));await mfa(hash(7),hash(8),'staffCipher');
   await begin('tailor-sub','tailor@gmail.com',hash(9));await mfa(hash(9),hash(10),'tailorCipher');
+  const inventoryRole=(await ws(hash(4),a,'role',{id:null,code:'inventory',name:'Inventory manager',permissions:['products.manage']})).id;
+  await ws(hash(4),a,'invite',{email:'inventory@gmail.com',roleId:inventoryRole,branchIds:[aMain]});
+  await ws(hash(4),a,'invite',{email:'inventory2@gmail.com',roleId:inventoryRole,branchIds:[second]});
+  await begin('inventory-sub','inventory@gmail.com',hash(11));await mfa(hash(11),hash(12),'inventoryCipher');
+  await begin('inventory2-sub','inventory2@gmail.com',hash(13));await mfa(hash(13),hash(14),'inventory2Cipher');
+
   await db.exec('reset role');
   await db.exec(await read('db/migrations/004_customers_measurements.sql'));
 
   await db.exec(await read('db/migrations/005_stitching_orders.sql'));
-  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations','029_purchase_unit_conversion'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations','029_purchase_unit_conversion','030_garment_materials'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const customerCall=(t,tenant,action,data={})=>q('select tailo.v104_customers($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
   const cust=(await customerCall(hash(4),a,'customer_save',{customerId:null,branchId:aMain,name:'Ananya Rao',phone:'',email:'',address:'',consent:true})).id;
@@ -318,6 +324,121 @@ test('V124 garment cancellations, draft amendments and prior stitching regressio
   await own('item_cancel',cancellation(fd,0,{orderId:freeOrder.orderId,itemId:undelivered.id}));
   fd=await own('detail',{orderId:freeOrder.orderId});assert.equal(fd.items.length,1);assert.equal(fd.items[0].delivered,true);assert.equal(fd.order.total,75000);
   assert.equal(fd.cancelledItems[0].retained_charge,0);assert.equal(fd.paid,0);
+
+  // V126: actual issue, weighted purchase cost, separate waste/returns, scoped staff, archived garment history.
+  const mat=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v126_materials($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
+  const shop=(action,data={})=>q('select tailo.v110_shop($1,$2,$3,$4::jsonb) result',[hash(4),a,action,JSON.stringify(data)]);
+  const commerce=(action,data={})=>q('select tailo.v118_commerce($1,$2,$3,$4::jsonb) result',[hash(4),a,action,JSON.stringify(data)]);
+  const cat=randomUUID(),prod=randomUUID(),variant=randomUUID(),buttons=randomUUID(),sup=randomUUID();
+  await shop('category_save',{id:cat,name:'Materials',active:true});
+  await shop('product_save',{id:prod,categoryId:cat,name:'Lining and buttons',active:true});
+  await shop('variant_save',{id:variant,productId:prod,sku:'LINING',label:'Cotton lining',unit:'metre',sellingPrice:7000,purchasePrice:5000,reorderLevel:2,active:true});
+  await shop('variant_save',{id:buttons,productId:prod,sku:'BUTTONS',label:'Buttons',unit:'piece',sellingPrice:200,purchasePrice:100,reorderLevel:0,active:true});
+  await commerce('supplier_save',{id:sup,name:'Fabric supplier',active:true});
+  const receiptDay=(await commerce('setup')).today;
+  const receipt={branchId:aMain,supplierId:sup,receivedOn:receiptDay,dueOn:receiptDay};
+  const rollReceipt=randomUUID();
+  await commerce('purchase_receive_converted',{...receipt,id:rollReceipt,reference:'LIN-001',lines:[{variantId:variant,stockUnit:'metre',purchaseUnit:'roll',purchaseQty:1,qty:25,unitCost:125000}]});
+  await shop('move',{branchId:aMain,variantId:buttons,movementId:randomUUID(),kind:'opening',qty:3,reason:'Opening stock'});
+  const stock=async(id=variant)=>Number((await shop('stock',{branchId:aMain})).find(r=>r.id===id).balance.physical);
+  assert.equal(await stock(),25);
+  await own('policy_save',{branchId:aMain,policy:{...policy,capacityMode:'count',capacityLimit:10,confirmation:'manual',paymentMode:'none',requireFabric:false,requireDesign:false,requireMeasurement:false}});
+  const md=await day(60);
+  const materialOrder={...order,orderId:randomUUID(),items:[{...newLine,due:md,fabric:'boutique'},{...newLine,due:md,fabric:'customer'},{...newLine,due:md,familyId:daughter,fabric:'boutique'}]};
+  await own('create',materialOrder);
+  let mOrder=await own('detail',{orderId:materialOrder.orderId});
+  const [m0,m1,m2]=mOrder.items.map(x=>x.id);
+  const base=(itemId=m0)=>({branchId:aMain,itemId});
+  const issue=(itemId=m0,qty=.8)=>({...base(itemId),id:randomUUID(),variantId:variant,unit:'metre',qty,reason:'Actual lining issue',confirmed:true,ownership:'boutique'});
+  const detailMat=async(itemId=m0,token=hash(4))=>mat('material_detail',base(itemId),token);
+  const adj=(i,kind,qty,itemId=m0)=>({...base(itemId),id:randomUUID(),issueId:i,kind,qty,reason:'Physical adjustment',confirmed:true});
+  await assert.rejects(mat('material_issue',issue()),/material_issue_not_allowed/);
+  assert.equal(await stock(),25);
+  await own('confirm',{orderId:materialOrder.orderId});
+  assert.equal((await mat('material_garments',{branchId:aMain,search:mOrder.order.number})).length,3);
+  assert.equal((await own('detail',{orderId:materialOrder.orderId})).materialAccess,true);
+  assert.equal((await staff('detail',{orderId:materialOrder.orderId})).materialAccess,false);
+  await assert.rejects(mat('material_issue',issue(),hash(10)),/products_permission_required/);
+  await assert.rejects(mat('material_issue',issue(),hash(14)),/branch_access_required/);
+  await assert.rejects(mat('material_issue',issue(),hash(6),b),/branch_access_required/);
+  await assert.rejects(mat('material_issue',{...issue(),branchId:second}),/material_garment_access/);
+  await assert.rejects(mat('material_issue',{...issue(m1,.9),ownership:'customer'}),/material_boutique_only/);
+  await assert.rejects(mat('material_issue',{...issue(),confirmed:false}),/material_confirmation_required/);
+  await assert.rejects(mat('material_issue',{...issue(),qty:.0001}),/invalid_material_qty/);
+  await assert.rejects(mat('material_issue',{...issue(),unit:'piece'}),/invalid_material_qty/);
+  await assert.rejects(mat('material_issue',issue(m0,26)),/insufficient_stock/);
+  const i0=issue(m0,.8),i1=issue(m1,.9),i2=issue(m2,.75);
+  // A reservation must also be respected by issue to a garment.
+  const reservedOrd=randomUUID();await shop('order_create',{branchId:aMain,orderId:reservedOrd,kind:'reservation',holdHours:24,lines:[{variantId:variant,qty:24.5,expectedPrice:7000}]});
+  await assert.rejects(mat('material_issue',i0),/insufficient_stock/);
+  await shop('cancel',{orderId:reservedOrd,reason:'Release test reservation'});
+  await mat('material_issue',i0,hash(12));await mat('material_issue',i1);await mat('material_issue',i2);
+  await assert.rejects(mat('material_issue',i0,hash(12)),/duplicate_material_event/);
+  assert.equal(await stock(),22.55);
+  assert.equal(Number((await detailMat(m0)).issues[0].cost),4000);
+  assert.equal(Number((await detailMat(m1)).issues[0].cost),4500);
+  assert.equal(Number((await detailMat(m2)).issues[0].cost),3750);
+  const staffView=await detailMat(m0,hash(12));assert.equal(staffView.owner,false);assert.equal(staffView.issues[0].cost,null);assert.equal(staffView.issues[0].basis_amount,null);assert.equal(staffView.summary.knownCost,null);
+  assert.equal((await own('detail',{orderId:materialOrder.orderId})).hasMaterialHistory,true);
+  assert.equal((await own('detail',{orderId:materialOrder.orderId})).paid,0);
+  // Weighted cost from two different length/price receipts, without changing old cost.
+  await commerce('purchase_receive_converted',{...receipt,id:randomUUID(),reference:'LIN-002',lines:[{variantId:variant,stockUnit:'metre',purchaseUnit:'roll',purchaseQty:1,qty:10,unitCost:60000}]});
+  const extra=issue(m0,.333);await mat('material_issue',extra);
+  let materialDetail=await detailMat(m0);
+  const extraRow=materialDetail.issues.find(x=>x.id===extra.id);
+  assert.equal(Number(extraRow.basis_qty),35);assert.equal(Number(extraRow.basis_amount),185000);
+  assert.equal(Number(extraRow.cost),Math.round(.333*185000/35));assert.equal(materialDetail.issues.find(x=>x.id===i0.id).cost,4000);
+  const stockAfter=await stock(),r1=adj(extra.id,'return',.111),w1=adj(extra.id,'waste',.111);
+  await mat('material_adjust',r1,hash(12));assert.equal(await stock(),Math.round((stockAfter+.111)*1000)/1000);
+  await mat('material_adjust',w1,hash(12));assert.equal(await stock(),Math.round((stockAfter+.111)*1000)/1000);
+  await assert.rejects(mat('material_adjust',adj(extra.id,'return',.112)),/invalid_material_adjustment/);
+  await assert.rejects(mat('material_adjust',w1),/duplicate_material_event/);
+  const mExtra=()=>detailMat().then(x=>x.issues.find(y=>y.id===extra.id));
+  let mx=await mExtra();assert.equal(Number(mx.returned),.111);assert.equal(Number(mx.wasted),.111);assert.equal(Number(mx.net_cost),extraRow.cost-Math.round(extraRow.cost*.111/.333));
+  const revWaste={...adj(extra.id,'reverse_waste',0),targetId:w1.id};
+  await assert.rejects(mat('material_adjust',revWaste,hash(12)),/owner_required/);
+  await mat('material_adjust',revWaste);assert.equal(Number((await mExtra()).wasted),0);assert.equal(await stock(),Math.round((stockAfter+.111)*1000)/1000);
+  await assert.rejects(mat('material_adjust',{...revWaste,id:randomUUID()}),/material_reversal_not_allowed/);
+  const revReturn={...adj(extra.id,'reverse_return',0),targetId:r1.id};
+  const heldAll=randomUUID();await shop('order_create',{branchId:aMain,orderId:heldAll,kind:'reservation',holdHours:24,lines:[{variantId:variant,qty:await stock(),expectedPrice:7000}]});
+  await assert.rejects(mat('material_adjust',revReturn),/insufficient_stock/);
+  await shop('cancel',{orderId:heldAll,reason:'Release reservation'});
+  await mat('material_adjust',revReturn);assert.equal(await stock(),stockAfter);assert.equal(Number((await mExtra()).net_cost),extraRow.cost);
+  await mat('material_adjust',adj(extra.id,'return',.333));assert.equal(Number((await mExtra()).net_cost),0);
+  // Subsequent supplier credits affect only future weighted averages.
+  await commerce('supplier_return',{id:randomUUID(),purchaseId:rollReceipt,reason:'Physically returned to supplier',lines:[{variantId:variant,qty:1}],expectedCredit:5000,refundAmount:0});
+  const nextCost=issue(m1,.1);await mat('material_issue',nextCost);
+  const afterCredit=(await detailMat(m1)).issues.find(x=>x.id===nextCost.id);
+  assert.equal(Number(afterCredit.basis_qty),34);assert.equal(Number(afterCredit.basis_amount),180000);assert.equal(Number(afterCredit.cost),Math.round(.1*180000/34));
+  assert.equal((await detailMat(m0)).issues.find(x=>x.id===i0.id).cost,4000);
+
+  // No invoice evidence: cost is explicitly unknown, not fabricated from list price.
+  const missing={...issue(m0,1),variantId:buttons,unit:'piece'};
+  await assert.rejects(mat('material_issue',{...missing,qty:.5}),/invalid_material_qty/);
+  await mat('material_issue',missing);assert.equal(await stock(buttons),2);assert.equal((await detailMat()).summary.uncosted,1);
+  assert.equal((await detailMat()).issues.find(x=>x.id===missing.id).cost,null);
+  // Cancellation does not restore stock; archived item still supports explicit returns.
+  const beforeCancel=await stock();
+  mOrder=await own('detail',{orderId:materialOrder.orderId});
+  await own('item_cancel_policy',{branchId:aMain,mode:'before_delivery'});
+  mOrder=await own('detail',{orderId:materialOrder.orderId});
+  await own('item_cancel',{orderId:materialOrder.orderId,itemId:m2,version:mOrder.itemCancellation.version,cancellationId:randomUUID(),retainedCharge:0,reason:'Cancelled garment',customerAgreed:true});
+  assert.equal(await stock(),beforeCancel);assert.equal((await detailMat(m2)).garment.status,'cancelled');
+  await assert.rejects(mat('material_issue',issue(m2,.1)),/material_issue_not_allowed/);
+  await mat('material_adjust',adj(i2.id,'return',.75,m2));assert.equal(await stock(),Math.round((beforeCancel+.75)*1000)/1000);
+  assert.equal((await detailMat(m2)).summary.knownCost,0);
+  // A late issue is denied; garment's completed material history remains.
+  await own('advance',{orderId:materialOrder.orderId,itemId:m0,expectedStage:0});
+  await own('advance',{orderId:materialOrder.orderId,itemId:m0,expectedStage:1});
+  await assert.rejects(mat('material_issue',issue(m0,.1)),/material_issue_not_allowed/);
+  const whole=newOrder({...newLine,due:await day(61)});await own('create',whole);await own('confirm',{orderId:whole.orderId});
+  const wholeItem=(await own('detail',{orderId:whole.orderId})).items[0].id;
+  await mat('material_issue',issue(wholeItem,.1));const wholeStock=await stock();
+  await own('cancel',{orderId:whole.orderId,reason:'Cancelled with issued material'});assert.equal(await stock(),wholeStock);
+  await assert.rejects(own('reopen',{orderId:whole.orderId,reason:'Attempt reopen'}),/material_history_blocks_reopen/);
+  await assert.rejects(db.query('select * from tailo.garment_material_issues'),/permission denied/);
+  await assert.rejects(db.query('select * from tailo.garment_material_events'),/permission denied/);
+  await assert.rejects(q('select tailo.v126_purchase_basis($1,$2,$3)',[a,aMain,variant]),/permission denied/);
   await assert.rejects(db.query('select * from tailo.stitching_draft_amendments'),/permission denied/);
   await assert.rejects(q('select tailo.v121_draft_version($1,$2)',[a,editOrder.orderId]),/permission denied/);
   await db.exec('reset role; set role tailo_admin_runtime');

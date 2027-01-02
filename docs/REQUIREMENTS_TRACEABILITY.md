@@ -1,4 +1,4 @@
-# Tailo requirements traceability — V125
+# Tailo requirements traceability — V126
 Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual payments/no gateway; private R2 videos with separate short preview and viewer email watermark). This is a code/release gap review, not user acceptance evidence. All rows need integrated UAT. "Partial" includes a working core plus identified requirements still remaining; "core" means major specified operation exists, not final production acceptance.
 
 | FR | Subject | Current evidence | Remaining / proposed next step |
@@ -12,7 +12,7 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 007 | Family | V104 family members and V109 authorized profile | Customer-facing family management/guardian scope to confirm |
 | 008 | Measurements | V104 versioned measurement history and order snapshots | Mobile, audit and historical UAT |
 | 009 | Measurement masters | V104 presets and versioned tenant templates, V111 garment templates | Universal reusable/versioned localized measurement master management |
-| 010 | Garment orders | V105 multi-item, V112 assignment/reschedule, V117 pending draft editing, V124 configurable pre-bill garment cancellation with retained charges | Post-bill credit and last-garment/retained-charge closure rules; queued garment-level actual material consumption |
+| 010 | Garment orders | V105 multi-item, V112 assignment/reschedule, V117 pending draft editing, V124 configurable pre-bill garment cancellation with retained charges; V126 garment-linked actual stock issue, returns and waste | Post-bill credit and last-garment/retained-charge closure rules; optional roll-level tracking |
 | 011 | Workflow | V105 transitions, V112 hold/cancel/reopen, V117 pending line removal, V124 confirmed item cancellation with immutable archive | Verify cancellation and delivery completion in live UAT; post-bill credit rules remain |
 | 012 | Capacity | V105 count, V112 category/points calendar/overrides | Concurrent live booking, scheduled reservation cleanup |
 | 013 | Readiness/confirmation | V105 readiness, V112 expiry | Verify configured combinations and automatic/manual confirmation |
@@ -24,9 +24,9 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 019 | Fees | V106 fees/installments, V116 dues report | Review installment rescheduling and concession policy; ledger UAT |
 | 020 | Certificates | V110/V113 criteria, issuing, revoking, QR/template | Print/mobile Kannada and real-world verification UAT |
 | 021 | Products | V107 category/variant/unit/price; V125 purchase unit independent of stock unit at receipt; V120 private/approved product cover photo and bilingual public product content/search | Multiple/variant-level photos or richer product content if required; catalogue UAT |
-| 022 | Inventory | V107 movements/reservations, V114 actual supplier purchases, V116 low stock, V125 purchase-to-stock conversion using actual receipt quantity and exact invoice price | Supplier PO workflow, stock reconciliation and concurrent reservation test; queued fractional consumption and waste/returns linked to garments |
+| 022 | Inventory | V107 movements/reservations, V114 actual supplier purchases, V116 low stock, V125 purchase-to-stock conversion using actual receipt quantity and exact invoice price; V126 garment-linked fractional consumption, returns, waste and audit | Supplier PO workflow, configurable individual roll tracking, stock reconciliation and concurrent reservation UAT |
 | 023 | Shop ordering | V107/V109 pickup and requests, V114 partial item returns | Partial payments/exchange scope, optional cart preservation and expiry automation |
-| 024 | Finance | V108/V114 cash-flow, supplier dues, daily close | No formal accrual accounting; further financial scenarios and bank reconciliation if approved |
+| 024 | Finance | V108/V114 cash-flow, supplier dues, daily close; V126 weighted historical purchase-cost snapshots for issued materials (not financial postings) | No formal accrual accounting or inventory valuation; further financial scenarios and bank reconciliation if approved |
 | 025 | Billing | V108/V114 receipt and immutable non-tax bills; V124 retained charges in subsequent unissued bill lines | Statutory GST/credit notes/independent numbering require exact approved rules |
 | 026 | Notifications | V108.1 manual WhatsApp, V115 customer/student inbox | Templates/localization and any external sending separately approved |
 | 027 | Reporting | V108 cash flow, V113 course, V114 supplier/cash, V115 audit, V116 operational, V121 private saved layouts and column order with filter reuse, V122 bounded complete operational CSV/XLSX/browser PDF, V123 global bounded sort/group and private configurable report dashboard | Other report exports and data sources, unbounded large-data sorting/grouping, representative-data load tests and live browser acceptance |
