@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8'),hash=n=>n.toString(16).padStart(64,'0');
-test('V114 supplier, stock returns, cash close and billing',async()=>{
+test('V125 converted supplier receipts, V114 supplier returns, cash close and billing',async()=>{
  const db=new PGlite();
  try{
   for(const m of ['001_foundation','002_super_admin'])await db.exec(await read('db/migrations/'+m+'.sql'));
@@ -91,6 +91,14 @@ test('V114 supplier, stock returns, cash close and billing',async()=>{
   await c('supplier_save',{id:sup,name:'Supplier',active:true});
   const receipt={id:p,branchId:aMain,supplierId:sup,reference:'PO-1',receivedOn:today,dueOn:today,lines:[{variantId:v,qty:10,unitCost:5000}]};
   await c('purchase_receive',receipt);
+  // Upgrade a populated V124 database: keep old receipt quantities, price and total.
+  await db.exec('reset role');
+  await db.exec(await read('db/migrations/029_purchase_unit_conversion.sql'));
+  await db.exec('set role tailo_boutique_runtime');
+  assert.equal((await c('setup')).purchaseUnitConversion,true);
+  const legacy=(await c('purchase_detail',{purchaseId:p})).lines[0];
+  assert.deepEqual([Number(legacy.qty),legacy.unit,Number(legacy.purchase_qty),legacy.purchase_unit,legacy.unit_cost,legacy.amount],[10,'metre',10,'metre',5000,50000]);
+
   await assert.rejects(c('purchase_receive',receipt),/duplicate key/);
   const stock=async()=>Number((await shop('stock',{branchId:aMain}))[0].balance.physical);
   const due=async()=>(await c('supplier_summary',{branchId:aMain})).due;
@@ -141,5 +149,52 @@ test('V114 supplier, stock returns, cash close and billing',async()=>{
   await c('cash_close',{...close,id:randomUUID(),expectedRevision:1,signature:newCash.signature,counted:5100,reason:'Late transaction'});
   assert.equal((await c('cash_read',{branchId:aMain,day:today})).revisions.length,2);
   await assert.rejects(c('cash_read',{branchId:bMain,day:today}),/branch_access_required/);
+  // V125: mixed package lengths, exact original invoice cost and stock-unit returns.
+  const startingStock=await stock(),startingDue=await due(),rollId=randomUUID();
+  const rollLine={variantId:v,stockUnit:'metre',purchaseUnit:'roll',purchaseQty:2,qty:49.75,unitCost:10001};
+  const rollReceipt={...receipt,id:rollId,reference:'ROLL-2',lines:[rollLine]};
+  for(const invalid of [
+    {...rollLine,purchaseQty:1.5},
+    {...rollLine,purchaseQty:0},
+    {...rollLine,purchaseUnit:'kg'},
+    {...rollLine,purchaseUnit:'metre',purchaseQty:2},
+    {...rollLine,stockUnit:'piece'},
+    {...rollLine,qty:49.7501},
+    {...rollLine,qty:0},
+    {...rollLine,purchaseQty:null},
+    {...rollLine,purchaseUnit:null},
+  ]) await assert.rejects(c('purchase_receive_converted',{...rollReceipt,lines:[invalid]}),/invalid_purchase_conversion|invalid_purchase_line/);
+  await assert.rejects(c('purchase_receive',rollReceipt),/invalid_purchase_conversion/);
+  await assert.rejects(c('purchase_receive_converted',{...rollReceipt,lines:[rollLine,rollLine]}),/duplicate key/);
+  assert.equal(await stock(),startingStock);assert.equal(await due(),startingDue);
+  await assert.rejects(call('v118_commerce',hash(8),a,'purchase_receive_converted',rollReceipt),/owner_required/);
+  await assert.rejects(call('v118_commerce',hash(4),b,'purchase_receive_converted',rollReceipt),/tenant_access_required/);
+  await assert.rejects(c('purchase_receive_converted',{...rollReceipt,branchId:bMain}),/branch_access_required/);
+  await c('purchase_receive_converted',rollReceipt);
+  await assert.rejects(c('purchase_receive_converted',rollReceipt),/duplicate key/);
+  assert.equal(await stock(),startingStock+49.75);
+  assert.equal(await due(),startingDue+20002);
+  const converted=(await c('purchase_detail',{purchaseId:rollId})).lines[0];
+  assert.deepEqual([Number(converted.qty),converted.unit,Number(converted.purchase_qty),converted.purchase_unit,converted.unit_cost,converted.amount],[49.75,'metre',2,'roll',10001,20002]);
+  const part=1.111,partCredit=Math.round(20002*part/49.75);
+  const returnRoll={id:randomUUID(),purchaseId:rollId,reason:'Partial roll returned',lines:[{variantId:v,qty:part}],expectedCredit:partCredit,refundAmount:0};
+  await c('supplier_return',returnRoll);
+  assert.equal(await stock(),Math.round((startingStock+49.75-part)*1000)/1000);
+  assert.equal(await due(),startingDue+20002-partCredit);
+  await c('supplier_return',{...returnRoll,id:randomUUID(),reason:'Remaining stock returned',lines:[{variantId:v,qty:48.639}],expectedCredit:20002-partCredit});
+  assert.equal(await stock(),startingStock);assert.equal(await due(),startingDue);
+  const fullyReturned=(await c('purchase_detail',{purchaseId:rollId})).lines[0];
+  assert.equal(Number(fullyReturned.returned),49.75);assert.equal(fullyReturned.credited,20002);
+  const pieces=randomUUID();await shop('variant_save',{id:pieces,productId:prod,sku:'BUTTON',label:'Buttons',unit:'piece',sellingPrice:100,purchasePrice:50,reorderLevel:2,active:true});
+  const packLine={variantId:pieces,stockUnit:'piece',purchaseUnit:'box',purchaseQty:2,qty:24,unitCost:999};
+  const mixed={...receipt,id:randomUUID(),reference:'MIXED',lines:[packLine,{...rollLine,purchaseUnit:'metre',purchaseQty:0.125,qty:0.125,unitCost:1001}]};
+  await assert.rejects(c('purchase_receive_converted',{...mixed,lines:[{...packLine,qty:24.5}]}),/invalid_purchase_line/);
+  await assert.rejects(c('purchase_receive_converted',{...mixed,lines:[{...packLine,purchaseUnit:'roll'}]}),/invalid_purchase_conversion/);
+  await c('purchase_receive_converted',mixed);
+  const mixedDetail=await c('purchase_detail',{purchaseId:mixed.id});
+  assert.equal(mixedDetail.purchase.total,1998+125);
+  assert.equal(Number((await shop('stock',{branchId:aMain})).find(r=>r.id===pieces).balance.physical),24);
+  assert.equal(Number((await shop('stock',{branchId:aMain})).find(r=>r.id===v).balance.physical),startingStock+0.125);
+
  }finally{await db.close()}
 });

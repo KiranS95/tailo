@@ -16,3 +16,14 @@ test('V114 commerce API uses authenticated same-origin POST and hides unexpected
  assert.equal(args[0],await tokenHash(token));assert.equal(args[1],tenant);
  const r=await handleCommerce(req({action:'setup'}),config,async()=>{throw Error('private detail')});assert.equal(r.status,503);assert.ok(!(await r.text()).includes('private detail'));
 });
+
+test('V125 converted receipt action preserves distinct units and rejects invalid access or input',async()=>{
+ const data={action:'purchase_receive_converted',lines:[{stockUnit:'metre',purchaseUnit:'roll',purchaseQty:1,qty:25,unitCost:100000}]};
+ let args;const store=async(...a)=>{args=a;return {ok:true}};
+ assert.equal((await handleCommerce(req(data,{session:false}),config,store)).status,401);
+ assert.equal((await handleCommerce(req(data,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+ assert.equal((await handleCommerce(req(data),config,store)).status,200);
+ assert.equal(args[2],data.action);assert.deepEqual(args[3],data);
+ const r=await handleCommerce(req(data),config,async()=>{throw Object.assign(Error('invalid_purchase_conversion'),{code:'22023'})});
+ assert.equal(r.status,400);assert.match((await r.json()).error,/purchase unit, package count/);
+});

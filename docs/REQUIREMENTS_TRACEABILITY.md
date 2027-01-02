@@ -1,4 +1,4 @@
-# Tailo requirements traceability — V124
+# Tailo requirements traceability — V125
 Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual payments/no gateway; private R2 videos with separate short preview and viewer email watermark). This is a code/release gap review, not user acceptance evidence. All rows need integrated UAT. "Partial" includes a working core plus identified requirements still remaining; "core" means major specified operation exists, not final production acceptance.
 
 | FR | Subject | Current evidence | Remaining / proposed next step |
@@ -23,8 +23,8 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 018 | Enrollment | V106/V110 access/eligibility, V108.1 continuity | Test expiry, suspended tenant and extension across paid media |
 | 019 | Fees | V106 fees/installments, V116 dues report | Review installment rescheduling and concession policy; ledger UAT |
 | 020 | Certificates | V110/V113 criteria, issuing, revoking, QR/template | Print/mobile Kannada and real-world verification UAT |
-| 021 | Products | V107 category/variant/unit/price; V120 private/approved product cover photo and bilingual public product content/search | Multiple/variant-level photos or richer product content if required; catalogue UAT |
-| 022 | Inventory | V107 movements/reservations, V114 actual supplier purchases, V116 low stock | Supplier PO workflow, stock reconciliation and concurrent reservation test; queued purchase-to-stock unit conversion, fractional consumption and waste/returns linked to garments |
+| 021 | Products | V107 category/variant/unit/price; V125 purchase unit independent of stock unit at receipt; V120 private/approved product cover photo and bilingual public product content/search | Multiple/variant-level photos or richer product content if required; catalogue UAT |
+| 022 | Inventory | V107 movements/reservations, V114 actual supplier purchases, V116 low stock, V125 purchase-to-stock conversion using actual receipt quantity and exact invoice price | Supplier PO workflow, stock reconciliation and concurrent reservation test; queued fractional consumption and waste/returns linked to garments |
 | 023 | Shop ordering | V107/V109 pickup and requests, V114 partial item returns | Partial payments/exchange scope, optional cart preservation and expiry automation |
 | 024 | Finance | V108/V114 cash-flow, supplier dues, daily close | No formal accrual accounting; further financial scenarios and bank reconciliation if approved |
 | 025 | Billing | V108/V114 receipt and immutable non-tax bills; V124 retained charges in subsequent unissued bill lines | Statutory GST/credit notes/independent numbering require exact approved rules |

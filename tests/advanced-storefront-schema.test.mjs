@@ -149,7 +149,7 @@ test('V123 report analysis and dashboards, exports, layouts and storefront regre
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations','029_purchase_unit_conversion'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
