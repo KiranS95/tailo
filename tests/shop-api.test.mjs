@@ -44,3 +44,19 @@ test('V126 garment material API accepts only authenticated same-origin material 
  const denied=await handleShop(req({action:'material_issue'}),config,async()=>{throw Object.assign(Error('products_permission_required'),{code:'42501'})});assert.equal(denied.status,403);
  const duplicate=await handleShop(req({action:'material_issue'}),config,async()=>{throw Object.assign(Error('duplicate_material_event'),{code:'23505'})});assert.equal(duplicate.status,409);
 });
+
+test('V127 roll actions require a boutique session, same-origin requests and preserve allocation payloads',async()=>{
+ let args;const store=async(...v)=>{args=v;return {ok:true}};
+ for(const action of ['roll_status','roll_history','roll_configure','move','pickup','material_issue']){
+  const data={action,branchId:tenant,variantId:tenant,rollPlans:[{branchId:tenant,variantId:tenant,direction:'out',rows:[{lotId:tenant,qty:.8}]}]};
+  assert.equal((await handleShop(req(data,{session:false}),config,store)).status,401);
+  assert.equal((await handleShop(req(data,{admin:true}),config,store)).status,401);
+  assert.equal((await handleShop(req(data,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+  assert.equal((await handleShop(req(data),config,store)).status,200);
+  assert.deepEqual(args,[await tokenHash(token),tenant,action,data]);
+ }
+ const bad=await handleShop(req({action:'move'}),config,async()=>{throw Object.assign(Error('roll_quantity_mismatch internal detail'),{code:'22023'})});
+ assert.equal(bad.status,400);assert.deepEqual(await bad.json(),{error:'The measured roll or batch quantities must add up exactly to the stock quantity.'});
+ const denied=await handleShop(req({action:'roll_configure'}),config,async()=>{throw Object.assign(Error('owner_required'),{code:'42501'})});
+ assert.equal(denied.status,403);
+});

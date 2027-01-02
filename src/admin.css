@@ -311,3 +311,15 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .material-workspace .shop-search input{flex:1;min-width:0}
 .material-entry .finance-check{display:flex;align-items:flex-start;gap:.6rem}
 @media(max-width:520px){.material-workspace .shop-search{align-items:stretch}.material-entry{padding:.7rem}.material-quantities{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.roll-manager,.roll-allocation{display:grid;gap:.8rem}
+.roll-allocation{padding:.85rem;border:1px solid #d7e4e2;background:#f8fbfa;border-radius:.5rem}
+.roll-rows{display:grid;gap:.6rem}
+.roll-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem;align-items:end;padding:.55rem;background:#fff;border:1px solid #dee7e5;border-radius:.4rem}
+.roll-row label{display:grid;gap:.3rem;font-size:.86rem;font-weight:600;color:#334155}
+.roll-row input,.roll-row select{width:100%;min-width:0;min-height:40px;padding:.5rem;border:1px solid #cbd5e1;border-radius:.4rem;font:inherit}
+.roll-row .secondary{justify-self:end;align-self:end}
+.roll-match{color:#08796c}
+.roll-manager .shop-search,.roll-allocation .shop-search{display:flex;gap:.6rem}
+.roll-manager .shop-search input,.roll-allocation .shop-search input{flex:1;min-width:0}
+@media(max-width:620px){.roll-row{grid-template-columns:1fr}.roll-row .secondary{justify-self:stretch}}

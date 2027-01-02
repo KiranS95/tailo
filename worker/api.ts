@@ -19,7 +19,7 @@ function json(data: unknown, status = 200) {
 export async function handleApi(request: Request, services: Services): Promise<Response> {
   const url = new URL(request.url);
   if (request.method !== 'GET') return json({error:'Method not allowed'},405);
-  if (url.pathname === '/api/health') return json({status:'ok',release:'V126-garment-materials'});
+  if (url.pathname === '/api/health') return json({status:'ok',release:'V127-roll-batch-tracking'});
   if (url.pathname === '/api/about') {
     const language = url.searchParams.get('lang') === 'kn' ? 'kn' : 'en';
     try {
