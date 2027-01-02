@@ -52,3 +52,14 @@ test('V119 unused-photo cleanup uses authenticated order actions and sanitized r
  const r=await handleOrders(req({action:'unused_design_photo_delete'}),config,async()=>{throw Object.assign(Error('photo_in_use_or_recent private details'),{code:'22023'})});
  assert.equal(r.status,400);assert.deepEqual(await r.json(),{error:'Photo is referenced, too recent, or no longer available.'});
 });
+
+test('V124 garment cancellation actions require the correct authenticated origin and sanitize business errors',async()=>{
+ let received;const store=async(...a)=>{received=a;return {ok:true}};
+ for(const action of ['item_cancel','item_cancel_policy']){
+  assert.equal((await handleOrders(req({action},{session:false}),config,store)).status,401);
+  assert.equal((await handleOrders(req({action},{requestOrigin:'https://evil.example'}),config,store)).status,403);
+  assert.equal((await handleOrders(req({action}),config,store)).status,200);assert.equal(received[2],action);
+ }
+ const r=await handleOrders(req({action:'item_cancel'}),config,async()=>{throw Object.assign(Error('cancellation_refund_required confidential context'),{code:'22023'})});
+ assert.equal(r.status,400);assert.equal((await r.json()).error,'Record the actual refund required to bring net payments within the revised total first.');
+});

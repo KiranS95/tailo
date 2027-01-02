@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8'),hash=n=>n.toString(16).padStart(64,'0');
-test('V117 draft amendments and regression of prior stitching operations',async()=>{
+test('V124 garment cancellations, draft amendments and prior stitching regressions',async()=>{
  const db=new PGlite();
  try{
   for(const m of ['001_foundation','002_super_admin'])await db.exec(await read('db/migrations/'+m+'.sql'));
@@ -47,7 +47,7 @@ test('V117 draft amendments and regression of prior stitching operations',async(
   await db.exec(await read('db/migrations/004_customers_measurements.sql'));
 
   await db.exec(await read('db/migrations/005_stitching_orders.sql'));
-  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const customerCall=(t,tenant,action,data={})=>q('select tailo.v104_customers($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
   const cust=(await customerCall(hash(4),a,'customer_save',{customerId:null,branchId:aMain,name:'Ananya Rao',phone:'',email:'',address:'',consent:true})).id;
@@ -251,6 +251,73 @@ test('V117 draft amendments and regression of prior stitching operations',async(
   await db.query("update tailo.stitching_orders set hold_until=clock_timestamp()-interval '1 minute' where boutique_id=$1 and id=$2",[a,expiryOrder.orderId]);
   await db.exec('set role tailo_boutique_runtime');
   await assert.rejects(own('draft_amend',amend('header',beforeExpiry.draft.version,{orderId:expiryOrder.orderId})),/draft_not_editable/);
+  // V124: configured per branch, proportional discount, manual refunds, no edits to issued bills.
+  const cancelDay=await day(50), cancelOrder={...order,orderId:randomUUID(),discount:10000,items:[{...newLine,due:cancelDay},{...newLine,due:cancelDay,familyId:daughter}]};
+  await own('create',cancelOrder);await own('confirm',{orderId:cancelOrder.orderId});
+  const cancelDetail=()=>own('detail',{orderId:cancelOrder.orderId});
+  let cd=await cancelDetail();assert.equal(cd.itemCancellation.mode,'disabled');assert.equal(cd.itemCancellation.eligible,false);
+  const target=cd.items[0].id;
+  function cancellation(detail,charge=10000,other={}){return {orderId:cancelOrder.orderId,itemId:target,version:detail.itemCancellation.version,cancellationId:randomUUID(),retainedCharge:charge,reason:'Agreed material charge',customerAgreed:true,...other}}
+  await assert.rejects(own('item_cancel',cancellation(cd)),/item_cancel_not_allowed/);
+  await assert.rejects(staff('item_cancel_policy',{branchId:aMain,mode:'before_start'}),/owner_required/);
+  await assert.rejects(own('item_cancel_policy',{branchId:aMain,mode:'anything'}),/invalid_cancellation_policy/);
+  await own('item_cancel_policy',{branchId:aMain,mode:'before_start'});
+  assert.equal((await own('setup')).branches.find(b=>b.id===aMain).itemCancellation,'before_start');
+  cd=await cancelDetail();assert.equal(cd.itemCancellation.eligible,true);
+  assert.equal(cd.itemCancellation.items.find(x=>x.id===target).netValue,75000);
+  await assert.rejects(staff('item_cancel',cancellation(cd)),/owner_required/);
+  await assert.rejects(call(hash(6),b,'item_cancel',cancellation(cd)),/order_access_required/);
+  await assert.rejects(own('item_cancel',cancellation(cd,75001)),/invalid_cancellation_charge/);
+  await assert.rejects(own('item_cancel',cancellation(cd,0,{customerAgreed:false})),/invalid_item_cancellation/);
+  await own('advance',{orderId:cancelOrder.orderId,itemId:target,expectedStage:0});
+  await assert.rejects(own('item_cancel',cancellation(cd)),/cancellation_changed/);
+  cd=await cancelDetail();assert.equal(cd.itemCancellation.items.find(x=>x.id===target).allowed,false);
+  await assert.rejects(own('item_cancel',cancellation(cd)),/item_cancel_not_allowed/);
+  await own('item_cancel_policy',{branchId:aMain,mode:'before_delivery'});
+  cd=await cancelDetail();assert.equal(cd.itemCancellation.items.find(x=>x.id===target).allowed,true);
+  await own('payment',{orderId:cancelOrder.orderId,paymentId:randomUUID(),amount:100000,method:'cash',reference:'Actual advance'});
+  cd=await cancelDetail();await assert.rejects(own('item_cancel',cancellation(cd)),/cancellation_refund_required/);
+  assert.equal((await cancelDetail()).items.length,2);
+  await own('payment',{orderId:cancelOrder.orderId,paymentId:randomUUID(),amount:-15000,method:'cash',reference:'Actual refund paid'});
+  await assert.rejects(own('item_cancel',cancellation(cd)),/cancellation_changed/);
+  cd=await cancelDetail();const cmd=cancellation(cd);
+  const result=await own('item_cancel',cmd);assert.equal(result.newTotal,85000);
+  assert.equal((await own('item_cancel',cmd)).replayed,true);
+  await assert.rejects(own('item_cancel',{...cmd,reason:'Different reason'}),/cancellation_conflict/);
+  cd=await cancelDetail();assert.equal(cd.items.length,1);assert.equal(cd.order.total,85000);assert.equal(cd.order.discount,5000);assert.equal(cd.paid,85000);
+  assert.equal(cd.cancelledItems.length,1);assert.equal(cd.cancelledItems[0].retained_charge,10000);assert.equal(cd.cancelledItems[0].stage,1);
+  assert.equal(cd.itemCancellation.eligible,false);assert.equal(cd.events.filter(e=>e.action==='item_cancelled').length,1);
+  assert.equal((await own('availability',{branchId:aMain,serviceId:otherService,day:cancelDay})).used,1);
+  await assert.rejects(own('advance',{orderId:cancelOrder.orderId,itemId:target,expectedStage:1}),/item_access_required/);
+  await assert.rejects(own('item_cancel',cancellation(cd,0,{itemId:cd.items[0].id})),/item_cancel_not_allowed/);
+  await assert.rejects(own('cancel',{orderId:cancelOrder.orderId,reason:'Whole order'}),/cancellation_history_blocks_action/);
+  const finance=async(action,data)=>q('select tailo.v111_finance($1,$2,$3,$4::jsonb) result',[hash(4),a,action,JSON.stringify(data)]);
+  const cbill=await finance('bill_issue',{source:'stitching',sourceId:cancelOrder.orderId});
+  assert.equal(cbill.snapshot.total,85000);assert.equal(cbill.snapshot.discount,5000);
+  assert.equal(cbill.snapshot.lines.reduce((sum,l)=>sum+l.amount,0),90000);
+  assert.ok(cbill.snapshot.lines.some(l=>l.label.startsWith('Cancellation charge')&&l.amount===10000));
+  const report=async(action)=>q('select tailo.v120_reports($1,$2,$3,$4::jsonb) result',[hash(4),a,action,JSON.stringify({kind:'deadlines',branchId:aMain,from:cancelDay,to:cancelDay})]);
+  const deadline=await report('report');assert.equal(deadline[0].garments,2);assert.equal(deadline[0].cancelled,1);assert.equal(deadline[0].in_progress,1);
+  const fullReport=await report('export');assert.equal(fullReport[0].cancelled,1);
+  await assert.rejects(db.query('select * from tailo.stitching_item_cancellations'),/permission denied/);
+  await assert.rejects(q('select tailo.v128_cancel_quote($1,$2)',[a,cancelOrder.orderId]),/permission denied/);
+  const billDay=await day(51),billedOrder={...cancelOrder,orderId:randomUUID(),items:cancelOrder.items.map(i=>({...i,due:billDay}))};
+  await own('create',billedOrder);await own('confirm',{orderId:billedOrder.orderId});
+  await finance('bill_issue',{source:'stitching',sourceId:billedOrder.orderId});
+  const billedDetail=await own('detail',{orderId:billedOrder.orderId});assert.equal(billedDetail.itemCancellation.billed,true);assert.equal(billedDetail.itemCancellation.eligible,false);
+  await assert.rejects(own('item_cancel',cancellation(billedDetail,0,{orderId:billedOrder.orderId,itemId:billedDetail.items[0].id})),/item_cancel_not_allowed/);
+  // Delivered garments stay immutable, and zero-charge cancellation releases all of the net line value.
+  const freeDay=await day(52),freeOrder={...cancelOrder,orderId:randomUUID(),items:cancelOrder.items.map(i=>({...i,due:freeDay}))};
+  await own('create',freeOrder);await own('confirm',{orderId:freeOrder.orderId});
+  let fd=await own('detail',{orderId:freeOrder.orderId});const deliveredId=fd.items[0].id;
+  for(let stage=0;stage<=fd.order.policy.stages.length+1;stage++)await own('advance',{orderId:freeOrder.orderId,itemId:deliveredId,expectedStage:stage});
+  fd=await own('detail',{orderId:freeOrder.orderId});assert.equal(fd.items.find(i=>i.id===deliveredId).delivered,true);
+  assert.equal(fd.itemCancellation.items.find(i=>i.id===deliveredId).allowed,false);
+  await assert.rejects(own('item_cancel',cancellation(fd,0,{orderId:freeOrder.orderId,itemId:deliveredId})),/item_cancel_not_allowed/);
+  const undelivered=fd.items.find(i=>i.id!==deliveredId);
+  await own('item_cancel',cancellation(fd,0,{orderId:freeOrder.orderId,itemId:undelivered.id}));
+  fd=await own('detail',{orderId:freeOrder.orderId});assert.equal(fd.items.length,1);assert.equal(fd.items[0].delivered,true);assert.equal(fd.order.total,75000);
+  assert.equal(fd.cancelledItems[0].retained_charge,0);assert.equal(fd.paid,0);
   await assert.rejects(db.query('select * from tailo.stitching_draft_amendments'),/permission denied/);
   await assert.rejects(q('select tailo.v121_draft_version($1,$2)',[a,editOrder.orderId]),/permission denied/);
   await db.exec('reset role; set role tailo_admin_runtime');

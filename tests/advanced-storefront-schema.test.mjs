@@ -149,7 +149,7 @@ test('V123 report analysis and dashboards, exports, layouts and storefront regre
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports','027_report_analysis_dashboard','028_garment_cancellations'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
@@ -567,6 +567,20 @@ test('V123 report analysis and dashboards, exports, layouts and storefront regre
   await stitch('unused_design_photo_delete',{imageId:privateImage,confirmed:true});assert.deepEqual(await stitch('unused_design_photos'),[]);
   assert.equal((await stitch('design_image',{imageId})).image,jpeg);
   await assert.rejects(stitch('design_image',{imageId:privateImage}),/image_access_required/);
+  // V124: customer-visible cancellation summary and generic notification, no internal reasons or snapshots.
+  const garmentDay=(await db.query("select (current_date+60)::text due")).rows[0].due;
+  const garmentOrder=randomUUID(),garmentLine={serviceId:service,familyId:self,measurementId:null,price:50000,due:garmentDay,design:'Plain',fabric:'customer',fabricReady:false,designReady:true,notes:''};
+  await stitch('create',{orderId:garmentOrder,branchId:aMain,customerId:cust,items:[garmentLine,garmentLine],discount:0,notes:''});
+  await stitch('confirm',{orderId:garmentOrder});
+  await stitch('item_cancel_policy',{branchId:aMain,mode:'before_start'});
+  const cancellation=await stitch('detail',{orderId:garmentOrder});
+  const cancellationData={orderId:garmentOrder,itemId:cancellation.items[0].id,version:cancellation.itemCancellation.version,cancellationId:randomUUID(),retainedCharge:1000,reason:'Internal agreement record',customerAgreed:true};
+  await stitch('item_cancel',cancellationData);await stitch('item_cancel',cancellationData);
+  const customerCancellation=(await portal('orders')).stitching.find(o=>o.id===garmentOrder);
+  assert.equal(customerCancellation.total,51000);assert.equal(customerCancellation.items.length,1);assert.equal(customerCancellation.cancelled_items.length,1);
+  assert.equal(customerCancellation.cancelled_items[0].retained_charge,1000);assert.equal(customerCancellation.cancelled_items[0].reason,undefined);
+  assert.equal(customerCancellation.cancelled_items[0].item_snapshot,undefined);
+  assert.equal((await inbox('notices')).items.filter(n=>n.event_code==='stitch_item_cancelled').length,1);
   await manage('registration_decide',{userId,decision:'revoke'});
   assert.ok((await inbox('notices')).items.every(n=>n.entity_type==='registration'));
   await assert.rejects(inbox('read_notice',{id:notices.find(n=>n.event_code==='shop_refund').id}),/notice_access_required/);
