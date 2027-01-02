@@ -1,4 +1,4 @@
-# Tailo requirements traceability — V116
+# Tailo requirements traceability — V120
 Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual payments/no gateway; private R2 videos with separate short preview and viewer email watermark). This is a code/release gap review, not user acceptance evidence. All rows need integrated UAT. "Partial" includes a working core plus identified requirements still remaining; "core" means major specified operation exists, not final production acceptance.
 
 | FR | Subject | Current evidence | Remaining / proposed next step |
@@ -16,14 +16,14 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 011 | Workflow | V105 transitions, V112 hold/cancel/reopen, V117 pending line removal | Verify confirmed item-level cancellation and delivery completion with financial reconciliation |
 | 012 | Capacity | V105 count, V112 category/points calendar/overrides | Concurrent live booking, scheduled reservation cleanup |
 | 013 | Readiness/confirmation | V105 readiness, V112 expiry | Verify configured combinations and automatic/manual confirmation |
-| 014 | Design pricing | V112 structured versioned designs, private thumbnails and review; V117 draft replacement with current design pricing; V118 opt-in customer gallery and exact selection approval | Unused photo cleanup and full gallery UAT |
+| 014 | Design pricing | V112 structured versioned designs, private thumbnails and review; V117 draft replacement; V118 opt-in customer gallery and exact selection approval; V119 unused photo cleanup | Full gallery UAT |
 | 015 | Payments | V105/V106/V107/V108/V114 verified manual ledgers/returns | No gateway; verify reversal, payment policies and partial-sale scope |
-| 016 | Courses | V106/V106.1 private R2 playback, V110/V113 materials/assessment, watermark V106.2 | Content translations, media replacement and storage reconciliation |
+| 016 | Courses | V106/V106.1 private R2 playback, V110/V113 materials/assessment, watermark V106.2; V119 staged video replacement/retirement | Content translations, comprehensive storage retention/reconciliation |
 | 017 | Modes | V106 batches/attendance, V113 time-window meeting | Live real-world class and attendance UAT |
 | 018 | Enrollment | V106/V110 access/eligibility, V108.1 continuity | Test expiry, suspended tenant and extension across paid media |
 | 019 | Fees | V106 fees/installments, V116 dues report | Review installment rescheduling and concession policy; ledger UAT |
 | 020 | Certificates | V110/V113 criteria, issuing, revoking, QR/template | Print/mobile Kannada and real-world verification UAT |
-| 021 | Products | V107 category/variant/unit/price | Product images and richer public localized catalogue |
+| 021 | Products | V107 category/variant/unit/price; V120 private/approved product cover photo and bilingual public product content/search | Multiple/variant-level photos or richer product content if required; catalogue UAT |
 | 022 | Inventory | V107 movements/reservations, V114 actual supplier purchases, V116 low stock | Supplier PO workflow, stock reconciliation and concurrent reservation test |
 | 023 | Shop ordering | V107/V109 pickup and requests, V114 partial item returns | Partial payments/exchange scope, optional cart preservation and expiry automation |
 | 024 | Finance | V108/V114 cash-flow, supplier dues, daily close | No formal accrual accounting; further financial scenarios and bank reconciliation if approved |

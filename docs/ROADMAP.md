@@ -32,6 +32,7 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | V117 | Owner-only pending stitching order amendments, add/replace/remove garments, notes/discount, capacity and price revalidation, audit snapshots and in-app notice. See V117_RELEASE. |
 | V118 | Explicit owner publication of current version of structured design gallery, public thumbnails limited to published options, customer selections and estimated price submitted for unchanged approval. See V118_RELEASE. |
 | V119 | Owner-only cleanup of unused design photos; staged draft video replacement, storage verification, exact-object retirement and retry. See V119_RELEASE. |
+| V120 | Product cover thumbnails, explicit public approval, revisioned withdrawal/replacement, localized Kannada product/category names/descriptions and bilingual product search. See V120_RELEASE. |
 | Further development | Confirmed garment cancellation/credit rules (requires approved policy), comprehensive learning file retention/reconciliation, extended customer/shop workflows, translations and masters. Confirm security/recovery rules, tax and retention decisions. |
 | Final pilot | Complete remaining confirmed features, comprehensive integration, tenant security, recovery, backups, documentation, user acceptance and pilot launch. |
 

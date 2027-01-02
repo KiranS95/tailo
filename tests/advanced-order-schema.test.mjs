@@ -47,7 +47,7 @@ test('V117 draft amendments and regression of prior stitching operations',async(
   await db.exec(await read('db/migrations/004_customers_measurements.sql'));
 
   await db.exec(await read('db/migrations/005_stitching_orders.sql'));
-  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['006_courses_students','007_student_portal_media','008_training_catalogue_fix','009_learner_viewer_id','010_products_inventory','011_finance_billing_reports','012_subscriptions_notifications','013_customer_storefront','014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const customerCall=(t,tenant,action,data={})=>q('select tailo.v104_customers($1,$2,$3,$4::jsonb) result',[t,tenant,action,JSON.stringify(data)]);
   const cust=(await customerCall(hash(4),a,'customer_save',{customerId:null,branchId:aMain,name:'Ananya Rao',phone:'',email:'',address:'',consent:true})).id;

@@ -36,3 +36,18 @@ test('V118 gallery exposes only the authorised public service/version/option and
  assert.equal((await handleStorefront(req(path+'/2/not-a-uuid'),null,store)).status,404);
  assert.equal(calls.length,count);
 });
+test('V120 public product photo route validates scope, returns only approved JPEG without caching',async()=>{
+ const calls=[],branch=tenant,variant='00000000-0000-4000-8000-000000000002';
+ const jpeg=Buffer.from([255,216,255,224,0,8,74,70,73,70,255,217]).toString('base64');
+ const store={productPhoto:async(slug,b,v,revision)=>{calls.push([slug,b,v,revision]);if(slug==='vani-creations'&&b===branch&&v===variant&&revision===2)return {image:jpeg};return null}};
+ const base='/api/storefront/product-photo/vani-creations/'+branch+'/'+variant;
+ const res=await handleStorefront(req(base+'/2'),null,store);
+ assert.equal(res.status,200);assert.equal(res.headers.get('Content-Type'),'image/jpeg');assert.equal(res.headers.get('Cache-Control'),'no-store');assert.equal(res.headers.get('X-Content-Type-Options'),'nosniff');assert.equal(res.headers.get('X-Robots-Tag'),'noindex, nofollow');assert.deepEqual(Buffer.from(await res.arrayBuffer()),Buffer.from(jpeg,'base64'));
+ assert.deepEqual(calls.at(-1),['vani-creations',branch,variant,2]);
+ assert.equal((await handleStorefront(req(base+'/1'),null,store)).status,404);
+ assert.equal((await handleStorefront(req(base.replace('vani-creations','other-boutique')+'/2'),null,store)).status,404);
+ assert.equal((await handleStorefront(req(base.replace(branch,'00000000-0000-4000-8000-000000000003')+'/2'),null,store)).status,404);
+ const count=calls.length;for(const path of [base+'/0',base+'/2147483648',base+'/bad',base.replace(variant,'not-uuid')+'/2'])assert.equal((await handleStorefront(req(path),null,store)).status,404);
+ assert.equal(calls.length,count);
+ const bad=await handleStorefront(req(base+'/2'),null,{productPhoto:async()=>({image:'data:image/svg+xml,abc'})});assert.equal(bad.status,404);
+});

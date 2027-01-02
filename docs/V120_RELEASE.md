@@ -1,0 +1,29 @@
+# Tailo V120 — Product catalogue media and Kannada product content
+Increment on V119. Implements part of FR-021 using small product-level cover thumbnails and existing bilingual product/category fields. No new paid service, Cloudflare secret, R2 bucket, external image service, or change to checkout/inventory/pricing rules.
+
+## Deploy
+1. Back up Neon and retain the V119 Git commit. Verify migration 023 is listed before running migration 024 (the V119 health endpoint confirms only Worker code).
+2. Run `db/migrations/024_product_catalogue_media.sql` **once** as the migration owner. This is transactional and requires migration 023. If 024 is already listed, do not rerun it. Do not drop existing media tables.
+3. Check `SELECT version, applied_at FROM tailo.schema_migrations ORDER BY version;` for `024_product_catalogue_media`. Extract the patch into the existing repo, preserve folders, commit/push main, wait for Cloudflare.
+4. GET /api/health expects `{"status":"ok","release":"V120-product-catalogue-media"}`. This does not replace database, UI, or real production acceptance.
+
+## Owner workflow
+- Products → Product catalogue → Variants & photo. Add product and at least one active variant if needed. Upload a JPEG, PNG or WebP under 8 MB. Browser converts it to a JPEG thumbnail stored in Neon (maximum 40,000 base64 characters, approximately 30 KB of JPEG data; 500 current product photos per boutique). One shared cover image per product, not individual variant photos or a full gallery. The original is not uploaded. Photo values are retrieved separately; inventory/list responses do not embed them.
+- Saving/replacing a photo makes it private. Explicit Publish photo confirmation is required, including permission to share publicly; the product/category and at least one variant must be active, with shop entitlement. Unpublish and remove are available without introducing new business, even when the subscription is expired. Removal deletes the current JPEG but retains a minimal revision tombstone; old photo versions are not retained. Photo changes are audited; stale editor revisions are rejected.
+- Publication does not make an otherwise closed storefront public. Product visibility requires active boutique, published storefront, product requests enabled, eligible subscription, active selected branch, active product/category/variant and approved photo. A directory listing is not needed when the boutique shares a direct link. Deactivation or closure temporarily suppresses an already approved photo; it is visible again when the catalogue is reopened unless the owner explicitly withdraws or replaces it.
+- Each mutation increments the photo revision (no-op publish/unpublish/removal does not); old public URLs return 404. The public endpoint uses boutique slug, active branch, current active variant and matching approved revision, returns only actual JPEG bytes with no-store and noindex. No private photo ID or base64 data in public catalogue; no direct table rights. Public photos can still be downloaded/screenshot by visitors. Upload product images only with permission; do not upload private customer images.
+
+## Customer
+- The storefront product cards display an approved photo above the product details, if available. Products without photos continue to be displayed, and unavailable/invalid image requests leave the product card usable. Branch-specific availability, prices, cart, registration, approval, payment and pickup flow are unchanged.
+- Switch the existing language selector to Kannada to use already saved Kannada product and category names and descriptions, falling back to English when a translation is blank. The product section and status/add labels have Kannada translations. Public catalogue search matches product/category names and descriptions in both languages and the existing variant name. Variant labels and other older module strings are unchanged; no automatic translation, product variants translation field, or full language-manager implementation.
+- Public image requests are lazy loaded. The 200-result storefront catalogue limit and current ordering remain in place; use search to narrow the list.
+
+## Pilot acceptance
+1. In Vani Creations, create an optional test product with English/Kannada name/category/description and active variant. Check public page before photo upload and after private upload. It should still display price/stock without image until approved.
+2. Publish photo; check desktop/mobile product list, anonymous browse, Kannada content/search, cart and branch behavior. Old link fails on unpublish; old link fails on replacement, and new image only appears after explicit republication. Remove photo; verify current public URL fails without changing stock/orders.
+3. Check product/category/variant deactivation, closed shop, unlisted direct link, expired/no-shop entitlement, wrong boutique/branch/variant/revision. Verify unauthorized staff cannot manage product photos, private data is not in public responses, and earlier design gallery/courses remain unaffected.
+4. Confirm prior releases' order history, unit/quantity rules, shop stock and returns are unchanged. Local tests use isolated PGlite and mocked HTTP; run live UAT in a test boutique before pilot sign-off.
+
+## Local validation
+- Complete regression suite: 67 passing tests, including V120 SQL and HTTP photo lifecycle/visibility, localized search, expired/feature-disabled subscription, tenant/owner restrictions, stale revision and old URL protection. TypeScript and Vite production build passed; Wrangler deployment dry run passed. No live database, repository or Worker changes performed.
+- Attempted browser smoke test with mocked APIs, but local Chromium launcher pointed at a missing executable. Browser interaction and visual/mobile acceptance remain unverified.

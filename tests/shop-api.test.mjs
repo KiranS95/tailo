@@ -16,3 +16,15 @@ test('V107 shop API uses authenticated same-origin POST and hides unexpected dat
  assert.equal(args[0],await tokenHash(token));assert.equal(args[1],tenant);
  const r=await handleShop(req({action:'setup'}),config,async()=>{throw Error('private detail')});assert.equal(r.status,503);assert.ok(!(await r.text()).includes('private detail'));
 });
+test('V120 owner photo actions require boutique authentication and sanitize stale revision errors',async()=>{
+ let args;const store=async(...v)=>{args=v;return {revision:1,published:false}};
+ for(const action of ['photo_get','photo_save','photo_publish','photo_remove']){
+  const data={action,productId:tenant,revision:0};
+  assert.equal((await handleShop(req(data,{session:false}),config,store)).status,401);
+  assert.equal((await handleShop(req(data,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+  assert.equal((await handleShop(req(data),config,store)).status,200);
+  assert.equal(args[2],action);assert.equal(args[1],tenant);assert.equal(args[0],await tokenHash(token));
+ }
+ const r=await handleShop(req({action:'photo_save'}),config,async()=>{throw Object.assign(Error('photo_changed private context'),{code:'22023'})});
+ assert.equal(r.status,400);assert.deepEqual(await r.json(),{error:'Photo changed. Refresh before making changes.'});
+});

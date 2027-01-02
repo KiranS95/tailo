@@ -245,3 +245,11 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .gallery-total div{display:flex;flex-direction:column;gap:4px}
 .gallery-total span{font-size:.85rem;color:#53645f}
 .gallery-total strong{font-size:1.1rem}
+/* V120 catalogue thumbnails — keep products legible regardless of photo aspect ratio. */
+.product-photo{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#f3f6f5;border-radius:8px;border:1px solid #e1e7e4}
+.product-photo-editor{display:grid;grid-template-columns:minmax(160px,250px) minmax(0,1fr);gap:24px;align-items:start}
+.product-photo-preview{min-width:0}
+.product-grid{grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr))}
+.product-card{margin:0;min-width:0}
+.product-card>.secondary{margin-top:auto}
+@media(max-width:600px){.product-photo-editor{grid-template-columns:1fr;gap:16px}.product-photo-preview{max-width:300px}}
