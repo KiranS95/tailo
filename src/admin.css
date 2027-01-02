@@ -262,3 +262,22 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .report-column-list>li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #e1e5e5;border-radius:8px}
 .report-column-list .shop-actions,.report-column-add{flex-wrap:wrap;gap:5px}
 .report-column-list button,.report-column-add button,.report-column-head button{padding:6px 10px;min-height:34px}
+.report-export-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.report-export-note{margin:0;font-size:.86rem}
+.report-print-ready{border:1px solid #b9d5d1;padding:12px;border-radius:9px;background:#eef8f6;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.report-print-sheet{display:none}
+@media print{
+ body:has(>.report-print-sheet)>:not(.report-print-sheet){display:none!important}
+ html:has(.report-print-sheet),body:has(>.report-print-sheet){width:auto;height:auto;min-height:0;overflow:visible;background:white;margin:0}
+ .report-print-sheet{page:tailo-report;display:block!important;color:black;background:white;font-size:10pt;font-family:Arial,sans-serif}
+ .report-print-heading{display:flex;justify-content:space-between;align-items:center;gap:15px}
+ .report-print-heading h1{font-size:18pt;margin:0 0 8px}
+ .report-print-heading img{width:120px;height:auto}
+ .report-print-sheet dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 12px}
+ .report-print-sheet dt{font-weight:bold}.report-print-sheet dd{margin:0;overflow-wrap:anywhere}
+ .report-print-sheet table{border-collapse:collapse;width:100%;font-size:9pt;table-layout:fixed}
+ .report-print-sheet thead{display:table-header-group}
+ .report-print-sheet tr{break-inside:avoid}
+ .report-print-sheet th,.report-print-sheet td{padding:5px 4px;border:1px solid #a8a8a8;white-space:normal;overflow-wrap:anywhere;text-align:left}
+ @page tailo-report{size:A4 landscape;margin:12mm}
+}

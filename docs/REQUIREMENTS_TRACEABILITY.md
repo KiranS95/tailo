@@ -29,7 +29,7 @@ Baseline BRD V102 and SRS V101, supplemented by Kiran's later decisions (manual 
 | 024 | Finance | V108/V114 cash-flow, supplier dues, daily close | No formal accrual accounting; further financial scenarios and bank reconciliation if approved |
 | 025 | Billing | V108/V114 receipt and immutable non-tax bills | Statutory GST/credit notes/independent numbering require exact approved rules |
 | 026 | Notifications | V108.1 manual WhatsApp, V115 customer/student inbox | Templates/localization and any external sending separately approved |
-| 027 | Reporting | V108 cash flow, V113 course, V114 supplier/cash, V115 audit, V116 operational, V121 private saved layouts and column order with filter reuse | Global custom sort/group, dashboard widgets, full Excel/PDF export, representative-data load tests |
+| 027 | Reporting | V108 cash flow, V113 course, V114 supplier/cash, V115 audit, V116 operational, V121 private saved layouts and column order with filter reuse, V122 bounded complete operational CSV/XLSX/browser PDF | Global custom sort/group, dashboard widgets, other report exports, representative-data load tests and browser PDF acceptance |
 | 028 | Subscriptions | V108.1 plan/limits/payment and dated periods | More granular agreed metering, validate renewal/grace |
 | 029 | Expiry | V108.1 restricted new work with existing commitments | Live grace/expiry/renewal matrix |
 | 030 | Branding | V109/V111 opt-in services/theme/QR; V118 opt-in design gallery | Richer branding as agreed; mandatory KiMis unchanged |

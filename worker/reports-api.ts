@@ -11,11 +11,12 @@ export async function handleReports(request:Request,c:AuthConfig|null,store:Repo
  if(url.origin!==c.APP_ORIGIN||request.headers.get('Origin')!==c.APP_ORIGIN)return json({error:'Request origin not allowed'},403);
  const token=getCookie(request,'__Host-tailo-boutique-session');if(!token)return json({error:'Sign in required'},401);
  try{const d=await body(request),action=d.action;
- if(action!=='setup'&&action!=='report'&&action!=='layout_list'&&action!=='layout_save'&&action!=='layout_delete')throw new InputError('Invalid action');
+ if(action!=='setup'&&action!=='report'&&action!=='export'&&action!=='layout_list'&&action!=='layout_save'&&action!=='layout_delete')throw new InputError('Invalid action');
  if(action!=='setup'&&!['deadlines','fees','stock','repeat'].includes(String(d.kind)))throw new InputError('Invalid report');
  return json(await store(await tokenHash(token),m[1],action,d));
  }catch(e){if(e instanceof InputError)return json({error:e.message},400);const code=e&&typeof e==='object'&&'code'in e?String(e.code):'';
  if(['42501','28000'].includes(code))return json({error:'Report or branch access required'},403);
+ if(code==='54000')return json({error:'Too many rows or too much data to export. Narrow the filters and try again.'},422);
  if(['40001','23505'].includes(code))return json({error:'A layout has changed or the name is already in use. Reload layouts and try again.'},409);
  if(['22023','22P02','22007','22008','22003'].includes(code))return json({error:'Check report dates, filters and layout settings (maximum 20 saved layouts)'},400);
  return json({error:'Reporting service temporarily unavailable'},503)}

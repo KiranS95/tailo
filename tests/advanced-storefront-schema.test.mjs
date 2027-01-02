@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8'),hash=n=>n.toString(16).padStart(64,'0');
-test('V121 report layouts, public design gallery, amendments and storefront regression',async()=>{
+test('V122 report exports, layouts, public design gallery, amendments and storefront regression',async()=>{
  const db=new PGlite();
  try{
   for(const m of ['001_foundation','002_super_admin'])await db.exec(await read('db/migrations/'+m+'.sql'));
@@ -149,7 +149,7 @@ test('V121 report layouts, public design gallery, amendments and storefront regr
   await db.exec('reset role');
   await db.exec(await read('db/migrations/012_subscriptions_notifications.sql'));
   await db.exec(await read('db/migrations/013_customer_storefront.sql'));
-  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts'])await db.exec(await read('db/migrations/'+m+'.sql'));
+  for(const m of ['014_learning_completion','015_boutique_operations','016_advanced_stitching','017_advanced_learning','018_advanced_commerce','019_platform_enhancements','020_operational_reports','021_stitching_draft_amendments','022_public_design_gallery','023_safe_media_lifecycle','024_product_catalogue_media','025_custom_report_layouts','026_operational_report_exports'])await db.exec(await read('db/migrations/'+m+'.sql'));
   await db.exec('set role tailo_boutique_runtime');
   const manage=(action,data={},token=hash(4),tenant=a)=>q('select tailo.v113_manage($1,$2,$3,$4::jsonb) result',[token,tenant,action,JSON.stringify(data)]);
   const pub=(slug=null,branch=null,search='')=>q('select tailo.v113_public($1,$2,$3) result',[slug,branch,search]);
@@ -282,6 +282,38 @@ test('V121 report layouts, public design gallery, amendments and storefront regr
   assert.equal((await rpt('fees',{},hash(46))).length,0);
   await assert.rejects(rpt('stock',{branchId:aMain},hash(46)),/branch_access_required/);
   assert.ok((await rpt('stock',{lowOnly:false},hash(46))).every(r=>r.branch==='Second'));
+  // V122: a single complete snapshot shares the original report calculations and access checks.
+  const exp=(kind,d={},token=hash(4),tenant=a)=>q('select tailo.v120_reports($1,$2,$3,$4::jsonb) result',[token,tenant,'export',JSON.stringify({kind,...d})]);
+  for(const [k,f] of [['deadlines',{branchId:aMain,from:due,to:due}],['fees',{branchId:aMain,search:'Basic tailoring'}],['stock',{branchId:aMain,lowOnly:false,search:'CT-1'}],['repeat',{branchId:aMain,from:today,to:today}]]){
+   assert.deepEqual(await exp(k,f),await rpt(k,f));
+  }
+  await assert.rejects(exp('stock',{offset:100}),/invalid_export_offset/);
+  await assert.rejects(exp('stock',{branchId:bMain}),/branch_access_required/);
+  await assert.rejects(exp('stock',{branchId:aMain},hash(46)),/branch_access_required/);
+  await assert.rejects(exp('stock',{},hash(4),b),/tenant_access_required/);
+  await assert.rejects(exp('fees',{},hash(8)),/reports_permission_required/);
+  await assert.rejects(exp('repeat',{from:today,to:'2099-01-01'}),/invalid_dates/);
+  assert.ok((await exp('stock',{lowOnly:false},hash(46))).every(r=>r.branch==='Second'));
+  // Insert bounded synthetic rows as the migration owner. No production fixture side effects.
+  await db.exec('reset role');
+  await db.query("insert into tailo.shop_variants(boutique_id,id,product_id,sku,label,unit,selling_price,purchase_price,reorder_level) select $1,gen_random_uuid(),$2,'EXPORT-TEST-'||lpad(n::text,4,'0'),'Export test','piece',100,50,0 from generate_series(1,2000) n",[a,prod]);
+  await db.exec('set role tailo_boutique_runtime');
+  const ef={branchId:aMain,lowOnly:false,search:'EXPORT-TEST-'};
+  const exported=await exp('stock',ef);
+  assert.equal(exported.length,2000);
+  assert.equal(exported[0].sku,'EXPORT-TEST-0001');assert.equal(exported.at(-1).sku,'EXPORT-TEST-2000');
+  assert.ok(exported.every(r=>r.branch!=='Second'&&r.purchase_price===undefined&&r.variant_id===undefined));
+  assert.deepEqual(await rpt('stock',ef),exported.slice(0,101));
+  assert.deepEqual(await rpt('stock',{...ef,offset:100}),exported.slice(100,201));
+  await assert.rejects(exp('stock',{lowOnly:false,search:'EXPORT-TEST-'}),/report_export_limit/);
+  await db.exec('reset role');
+  await db.query("insert into tailo.shop_variants(boutique_id,id,product_id,sku,label,unit,selling_price,purchase_price,reorder_level) values($1,gen_random_uuid(),$2,'EXPORT-TEST-2001','Export test','piece',100,50,0)",[a,prod]);
+  await db.exec('set role tailo_boutique_runtime');
+  await assert.rejects(exp('stock',ef),/report_export_limit/);
+  assert.equal((await rpt('stock',ef)).length,101);
+  await db.exec('reset role');
+  await db.query("delete from tailo.shop_variants where boutique_id=$1 and sku like 'EXPORT-TEST-%'",[a]);
+  await db.exec('set role tailo_boutique_runtime');
   // V121: report layout metadata is private and bounded; existing report authorization remains authoritative.
   const layout=(act,d={},token=hash(4),tenant=a)=>q('select tailo.v125_report_layouts($1,$2,$3,$4::jsonb) result',[token,tenant,act,JSON.stringify({kind:'stock',...d})]);
   const layoutId=randomUUID(),layoutInput={id:layoutId,revision:0,name:'Stock review',filters:{branchId:aMain,search:'CT-1',lowOnly:false,rows:['never persist']},columns:['sku','available','branch']};
@@ -321,6 +353,8 @@ test('V121 report layouts, public design gallery, amendments and storefront regr
   assert.deepEqual(await layout('layout_list',{},hash(46)),[]);
   await assert.rejects(layout('layout_save',{...staffLayout,id:staffLayout.id,revision:1},hash(46)),/branch_access_required/);
   await assert.rejects(rpt('stock',{branchId:second},hash(46)),/branch_access_required/);
+  await assert.rejects(exp('stock',{branchId:second},hash(46)),/branch_access_required/);
+  assert.deepEqual(await exp('stock',{lowOnly:false},hash(46)),[]);
   await db.exec('reset role');
   await db.query('insert into tailo.membership_branches(boutique_id,user_id,branch_id) values($1,$2,$3)',[a,staffUser,second]);
   await db.exec('set role tailo_boutique_runtime');

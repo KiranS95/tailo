@@ -34,6 +34,7 @@ Baseline: BRD V102 and SRS V101, including later no-payment-gateway decision and
 | V119 | Owner-only cleanup of unused design photos; staged draft video replacement, storage verification, exact-object retirement and retry. See V119_RELEASE. |
 | V120 | Product cover thumbnails, explicit public approval, revisioned withdrawal/replacement, localized Kannada product/category names/descriptions and bilingual product search. See V120_RELEASE. |
 | V121 | Private saved operational-report layouts, reusable filters and exact dates, allowlisted reordered columns, matching page CSV and existing branch authorization. See V121_RELEASE. |
+| V122 | Fresh, bounded complete operational report exports (CSV, XLSX with metadata, browser print/PDF), typed spreadsheet cells, existing tenant/branch permission checks and data limit refusal. See V122_RELEASE. |
 | Further development | Confirmed garment cancellation/credit rules (requires approved policy), comprehensive learning file retention/reconciliation, extended customer/shop workflows, translations and masters. Confirm security/recovery rules, tax and retention decisions. |
 | Final pilot | Complete remaining confirmed features, comprehensive integration, tenant security, recovery, backups, documentation, user acceptance and pilot launch. |
 

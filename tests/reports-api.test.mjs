@@ -29,3 +29,15 @@ test('V121 layout actions preserve authentication and tenant-scoped routing; con
   const r=await handleReports(req({action:'layout_save',kind:'stock'}),config,async()=>{throw Object.assign(Error('private detail'),{code})});assert.equal(r.status,status);assert.ok(!(await r.text()).includes('private detail'));
  }
 });
+test('V122 full export uses only authenticated fixed report actions and refuses oversized results',async()=>{
+ let args;const store=async(...a)=>{args=a;return [{branch:'Main',available:1}]};
+ const data={action:'export',kind:'stock',branchId:'',offset:0,lowOnly:false};
+ assert.equal((await handleReports(req(data,{cookie:'__Host-tailo-learner-session'}),config,store)).status,401);
+ assert.equal((await handleReports(req(data,{requestOrigin:'https://evil.example'}),config,store)).status,403);
+ assert.equal((await handleReports(req({...data,kind:'arbitrary'}),config,store)).status,400);
+ const r=await handleReports(req(data),config,store);
+ assert.equal(r.status,200);assert.deepEqual(args,[await tokenHash(token),tenant,'export',data]);assert.match(r.headers.get('Cache-Control'),/no-store/);
+ for(const [code,status] of [['54000',422],['42501',403],['22023',400]]){
+  const r=await handleReports(req(data),config,async()=>{throw Object.assign(Error('private detail'),{code})});assert.equal(r.status,status);assert.ok(!(await r.text()).includes('private detail'));
+ }
+});
